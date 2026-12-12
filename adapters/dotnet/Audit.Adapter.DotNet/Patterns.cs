@@ -13,6 +13,37 @@ static partial class Patterns
 
     public static bool Sql(string text) => Statement().IsMatch(text);
 
+    /// <summary>
+    /// Whether an SQL statement has a value joined into it. The parts are the text in order, with null where
+    /// something else is put in. What runs straight into a name, such as a table or parameter prefix in
+    /// "{prefix}Posts", is part of that name and not a value.
+    /// </summary>
+    public static bool SqlWithValue(IReadOnlyList<string?> parts)
+    {
+        if (!Sql(string.Join(" ", parts.OfType<string>()))) return false;
+
+        for (var i = 0; i < parts.Count; i++)
+        {
+            if (parts[i] is not null) continue;
+            var before = i > 0 ? parts[i - 1] : null;
+            var after = parts.Skip(i + 1).FirstOrDefault(p => p is not null);
+            // Straight after a quote or a LIKE wildcard it is a value, whatever follows.
+            if (after is null || !RestOfName().IsMatch(after) || before is not null && (before.EndsWith('\'') || before.EndsWith('%')))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether text ends where a value would come next, such as after "=" or "BY ".</summary>
+    public static bool AwaitsValue(string text) => ValueFollows().IsMatch(text);
+
+    [GeneratedRegex(@"^([A-Za-z_]|\]?\.[A-Za-z_\[])")]
+    private static partial Regex RestOfName();
+
+    [GeneratedRegex(@"[\s=<>(,+%']$")]
+    private static partial Regex ValueFollows();
+
     /// <summary>Whether a literal is a secret: a connection string with a password, or any value under a secret name.</summary>
     public static bool Secret(string? name, string value)
     {
