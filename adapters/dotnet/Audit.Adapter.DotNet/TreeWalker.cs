@@ -167,6 +167,43 @@ sealed class TreeWalker(
         _ => [model.GetConstantValue(expression).Value as string],
     };
 
+    public override void VisitObjectCreationExpression(ObjectCreationExpressionSyntax node)
+    {
+        FileWriter(node);
+        base.VisitObjectCreationExpression(node);
+    }
+
+    public override void VisitImplicitObjectCreationExpression(ImplicitObjectCreationExpressionSyntax node)
+    {
+        FileWriter(node);
+        base.VisitImplicitObjectCreationExpression(node);
+    }
+
+    void FileWriter(BaseObjectCreationExpressionSyntax node)
+    {
+        if (model.GetTypeInfo(node).Type is not { Name: "StreamWriter" } type) return;
+        if (type.TypeKind != TypeKind.Error && type.ContainingNamespace?.ToDisplayString() != "System.IO") return;
+        if (node.ArgumentList?.Arguments.FirstOrDefault()?.Expression is { } target && !LeadsElsewhere(target))
+            graph.Has(_owner, Constructs.FileWriter, At(node.GetLocation()));
+    }
+
+    /// <summary>Whether a stream is evidently not a file. A local is followed back to what it was given first.</summary>
+    bool LeadsElsewhere(ExpressionSyntax target)
+    {
+        if (model.GetSymbolInfo(target).Symbol is ILocalSymbol local
+            && local.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() is VariableDeclaratorSyntax { Initializer.Value: { } value })
+            target = value;
+
+        if (model.GetTypeInfo(target).Type is { } type && Patterns.IsNotAFileStream(type.Name)) return true;
+        return target switch
+        {
+            InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax call } => Patterns.OpensNetworkStream(call.Name.Identifier.ValueText),
+            MemberAccessExpressionSyntax access => Patterns.OpensNetworkStream(access.Name.Identifier.ValueText),
+            ObjectCreationExpressionSyntax created => Patterns.IsNotAFileStream(created.Type.ToString().Split('.')[^1]),
+            _ => false,
+        };
+    }
+
     public override void VisitLiteralExpression(LiteralExpressionSyntax node)
     {
         if (node.IsKind(SyntaxKind.StringLiteralExpression) && Patterns.Secret(AssignedTo(node), node.Token.ValueText))

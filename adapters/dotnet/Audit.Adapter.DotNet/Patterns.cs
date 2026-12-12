@@ -44,6 +44,12 @@ static partial class Patterns
     [GeneratedRegex(@"[\s=<>(,+%']$")]
     private static partial Regex ValueFollows();
 
+    /// <summary>Whether a method or property of this name hands out a stream over a network connection.</summary>
+    public static bool OpensNetworkStream(string member) => member is "GetRequestStream" or "GetResponseStream" or "OutputStream";
+
+    /// <summary>Whether a stream of this type holds its bytes somewhere other than a file.</summary>
+    public static bool IsNotAFileStream(string type) => type is "MemoryStream" or "NetworkStream";
+
     /// <summary>Whether a literal is a secret: a connection string with a password, or any value under a secret name.</summary>
     public static bool Secret(string? name, string value)
     {
