@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Audit.Schema;
 using Mono.Cecil;
 using Mono.Cecil.Cil;
@@ -5,7 +6,7 @@ using Mono.Cecil.Cil;
 namespace Audit.Adapter.DotNet;
 
 /// <summary>Walks one assembly into the same nodes and edges the source path produces.</summary>
-sealed class AssemblyWalker(
+sealed partial class AssemblyWalker(
     GraphBuilder graph, ModuleDefinition module, (string Key, string Name) self, string file, IReadOnlyDictionary<string, string> modules)
 {
     /// <summary>Types that say nothing about migration. The source path leaves them out too.</summary>
@@ -147,7 +148,7 @@ sealed class AssemblyWalker(
                 || call.DeclaringType.Name == "DefaultInterpolatedStringHandler" && call.Name == "ToStringAndClear"
                 || call.DeclaringType.FullName == "System.Text.StringBuilder" && call.Name == "ToString"))
         {
-            if (Patterns.Sql(string.Join(" ", literals)) || literals.Any(Patterns.Sql))
+            if (SqlWithValue(literals))
                 Has(typeId, owner, initializer, Constructs.SqlConcatenation, at);
             literals.Clear();
         }
@@ -157,6 +158,27 @@ sealed class AssemblyWalker(
             literals.Clear();
         }
     }
+
+    /// <summary>
+    /// The literals of a string being built, read as SQL. A format string shows where values go. Otherwise
+    /// one is taken to go between each two literals, and after the last where its text leads up to one.
+    /// </summary>
+    static bool SqlWithValue(List<string> literals)
+    {
+        var start = literals.FindIndex(Patterns.Sql);
+        if (start < 0) return false;
+
+        var pieces = Placeholder().Split(literals[start]);
+        var format = pieces.Length > 1;
+        if (!format) pieces = [.. literals.Skip(start)];
+
+        var parts = pieces.SelectMany((p, i) => i == 0 ? [p] : new[] { null, p }).ToList();
+        if (!format && Patterns.AwaitsValue(pieces[^1])) parts.Add(null);
+        return Patterns.SqlWithValue(parts);
+    }
+
+    [GeneratedRegex(@"\{\d+[^{}]*\}")]
+    private static partial Regex Placeholder();
 
     void Catches(string typeId, string owner, bool initializer, MethodDefinition method, string member, Dictionary<Instruction, SequencePoint?> lines)
     {

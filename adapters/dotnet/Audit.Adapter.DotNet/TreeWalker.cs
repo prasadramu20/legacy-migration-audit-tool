@@ -141,9 +141,7 @@ sealed class TreeWalker(
         if (node.IsKind(SyntaxKind.AddExpression) && !(node.Parent?.IsKind(SyntaxKind.AddExpression) ?? false)
             && !model.GetConstantValue(node).HasValue)
         {
-            var literals = node.DescendantNodes().OfType<LiteralExpressionSyntax>()
-                .Where(l => l.IsKind(SyntaxKind.StringLiteralExpression)).Select(l => l.Token.ValueText);
-            if (Patterns.Sql(string.Join(" ", literals)))
+            if (Patterns.SqlWithValue(Parts(node).ToList()))
                 graph.Has(_owner, Constructs.SqlConcatenation, At(node.GetLocation()));
         }
 
@@ -153,10 +151,21 @@ sealed class TreeWalker(
     public override void VisitInterpolatedStringExpression(InterpolatedStringExpressionSyntax node)
     {
         if (!model.GetConstantValue(node).HasValue && node.Contents.OfType<InterpolationSyntax>().Any()
-            && Patterns.Sql(string.Join(" ", node.Contents.OfType<InterpolatedStringTextSyntax>().Select(t => t.TextToken.ValueText))))
+            && Patterns.SqlWithValue(Parts(node).ToList()))
             graph.Has(_owner, Constructs.SqlConcatenation, At(node.GetLocation()));
         base.VisitInterpolatedStringExpression(node);
     }
+
+    /// <summary>A string being put together: its text in order, with null for what is not known here.</summary>
+    IEnumerable<string?> Parts(ExpressionSyntax expression) => expression switch
+    {
+        BinaryExpressionSyntax add when add.IsKind(SyntaxKind.AddExpression) => Parts(add.Left).Concat(Parts(add.Right)),
+        ParenthesizedExpressionSyntax inner => Parts(inner.Expression),
+        InterpolatedStringExpressionSyntax text => text.Contents.SelectMany(c => c is InterpolationSyntax hole
+            ? Parts(hole.Expression)
+            : [((InterpolatedStringTextSyntax)c).TextToken.ValueText]),
+        _ => [model.GetConstantValue(expression).Value as string],
+    };
 
     public override void VisitLiteralExpression(LiteralExpressionSyntax node)
     {

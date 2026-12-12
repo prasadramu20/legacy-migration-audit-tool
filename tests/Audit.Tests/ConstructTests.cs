@@ -25,6 +25,8 @@ public class ConstructTests
                 public void Hide() { try { Work(); } catch (Exception) { Work(); } }
                 public string Query(string id) { return "SELECT Name FROM Item WHERE Id = '" + id + "'"; }
                 public string Interpolated(string id) { return $"delete from Item where Id = {id}"; }
+                public string Mixed(string prefix, string id) { return $"SELECT Name FROM {prefix}Item WHERE Id = {id}"; }
+                public string Ordered(string prefix, string order) { return "SELECT Name FROM " + prefix + "Item ORDER BY " + order; }
                 public string Connect() { return "Server=a;Password=Zz9Zz9Zz9"; }
                 public void Ignore() { try { Work(); } catch (Exception e) { Work(); } }
                 void Work() { }
@@ -49,6 +51,9 @@ public class ConstructTests
                 public async Task Later() { await Task.Delay(Limit); }
                 public string Query() { return "SELECT Name FROM Item " + "WHERE Id = 1"; }
                 public string Title(string name) { return "Select a file: " + name; }
+                public string Prefixed(string prefix, string parm) { return $"SELECT Name FROM {prefix}Item WHERE Id = {parm}Id"; }
+                public string Added(string prefix) { return "delete from " + prefix + "Item where Active = 1"; }
+                public string Formatted(string prefix, string parm) { return string.Format("SELECT Name FROM {0}Item WHERE Id = {1}Id", prefix, parm); }
                 void Work() { }
             }
 
@@ -73,6 +78,8 @@ public class ConstructTests
         "silentCatch Bad.Hide",
         "silentCatch Bad.Ignore",
         "sqlConcatenation Bad.Interpolated",
+        "sqlConcatenation Bad.Mixed",
+        "sqlConcatenation Bad.Ordered",
         "sqlConcatenation Bad.Query",
         "staticMutableState Bad",
     ];

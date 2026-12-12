@@ -141,7 +141,7 @@ Some things rules look for are not uses of an API. Each adapter recognises them 
 | `emptyCatch` | A catch block with nothing in it |
 | `silentCatch` | A catch block that neither throws, uses the exception nor calls something that looks like logging |
 | `staticMutableState` | A writable static field, or a read-only one holding a mutable collection |
-| `sqlConcatenation` | SQL text built by concatenation, formatting or interpolation |
+| `sqlConcatenation` | SQL text with a value joined into it by concatenation, formatting or interpolation. Part of a name, such as a table prefix, is not a value |
 | `hardcodedSecret` | A password or key in a literal. The value is never recorded |
 
 These are name and text heuristics: they can miss cases and can be wrong. A module whose source could not all be read, and that has no binary, carries `analysis: partial`.
