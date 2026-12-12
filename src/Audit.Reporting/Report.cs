@@ -55,6 +55,9 @@ public sealed record ReportModel(
 /// <summary>Reads a scan into the model, and writes it as Markdown or SARIF.</summary>
 public static partial class Report
 {
+    /// <summary>The NFR categories a report answers for. Those without an installed rule are named as not assessed.</summary>
+    static readonly string[] NfrCategories = ["scalability", "observability", "security", "availability", "performance", "maintainability"];
+
     public static async Task<ReportModel> BuildAsync(
         IGraphStore store, Scan scan, CancellationToken ct = default)
     {
@@ -145,12 +148,13 @@ public static partial class Report
             n.Name, Prop(n, Props.Version), Prop(n, Props.TargetFramework), Prop(n, Props.Source), UsedBy(n))).ToList();
 
         // Absence of a finding must not read as a pass, so what could not be checked is named.
+        var nfrCategories = rules.Where(r => r.Family == "nfr").Select(r => r.Category).ToHashSet(StringComparer.Ordinal);
+        var unruled = NfrCategories.Where(c => !nfrCategories.Contains(c)).ToList();
         var notAssessed = ruleNodes.Where(r => r.Props.ContainsKey("notAssessed"))
             .Select(r => $"{r.Name} ({r.Props["title"]}) in {r.Props["notAssessed"]}: not all of their code was read.")
-            .Append(rules.Any(r => r.Family == "nfr")
-                ? "Availability, performance and maintainability have no rules yet."
-                : "NFR readiness: no NFR rules were installed.")
             .ToList();
+        if (nfrCategories.Count == 0) notAssessed.Add("NFR readiness: no NFR rules were installed.");
+        else if (unruled.Count > 0) notAssessed.Add($"No rules were installed for {string.Join(", ", unruled)}.");
 
         return new ReportModel(scan, rulePacks, rules, modules, Of(NodeType.Type).Count(), Of(NodeType.Method).Count(),
             dependencies, assessed, estate.Props["scoring"],

@@ -5,6 +5,35 @@ namespace Audit.Tests;
 public class RunTests
 {
     [Fact]
+    public async Task Nfr_categories_without_an_installed_rule_are_named_as_not_assessed()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", "class A { }");
+        using var work = new TempEstate();
+        work.Write("addons/one/rules/nfr/pack.yml", "id: one\nversion: 1.0\n");
+        work.Write("addons/one/rules/nfr/ONE.yml", """
+            id: ONE
+            version: 1
+            family: nfr
+            title: A writer is opened
+            category: custom
+            appliesTo: { language: dotnet }
+            match:
+              construct: [fileWriter]
+            severity: low
+            effort: S
+            remediation: None.
+            """);
+        var outDir = Path.Combine(work.Root, "out");
+
+        var code = await Commands.Build(Path.Combine(work.Root, "addons"))
+            .Parse(["run", estate.Root, "--db", Path.Combine(work.Root, "audit.db"), "--out", outDir]).InvokeAsync();
+
+        Assert.Equal(0, code);
+        Assert.Contains("No rules were installed for scalability, observability, security, availability, performance, maintainability.",
+            File.ReadAllText(Path.Combine(outDir, "report.md")));
+    }
+
+    [Fact]
     public async Task Run_scans_a_small_project_and_writes_encoded_reports()
     {
         using var estate = new TempEstate().Project("Shop", "v4.8", """
