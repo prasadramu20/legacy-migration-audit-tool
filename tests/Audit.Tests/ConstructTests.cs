@@ -27,6 +27,8 @@ public class ConstructTests
                 public string Interpolated(string id) { return $"delete from Item where Id = {id}"; }
                 public string Mixed(string prefix, string id) { return $"SELECT Name FROM {prefix}Item WHERE Id = {id}"; }
                 public string Ordered(string prefix, string order) { return "SELECT Name FROM " + prefix + "Item ORDER BY " + order; }
+                public void Append(string path) { using (var file = new System.IO.StreamWriter(path)) { } }
+                public void Wrap(System.IO.FileStream stream) { using var file = new System.IO.StreamWriter(stream, System.Text.Encoding.UTF8); }
                 public string Connect() { return "Server=a;Password=Zz9Zz9Zz9"; }
                 public void Ignore() { try { Work(); } catch (Exception e) { Work(); } }
                 void Work() { }
@@ -54,8 +56,13 @@ public class ConstructTests
                 public string Prefixed(string prefix, string parm) { return $"SELECT Name FROM {prefix}Item WHERE Id = {parm}Id"; }
                 public string Added(string prefix) { return "delete from " + prefix + "Item where Active = 1"; }
                 public string Formatted(string prefix, string parm) { return string.Format("SELECT Name FROM {0}Item WHERE Id = {1}Id", prefix, parm); }
+                public void Buffer() { using var text = new System.IO.StreamWriter(new System.IO.MemoryStream()); }
+                public void Send(Request request) { using (var text = new System.IO.StreamWriter(request.GetRequestStream())) { } }
+                public void Post(Request request) { var body = request.GetRequestStream(); var text = new System.IO.StreamWriter(body, System.Text.Encoding.UTF8); }
                 void Work() { }
             }
+
+            public class Request { public System.IO.Stream GetRequestStream() { return null; } }
 
             [ComImport, Guid("00000000-1111-2222-3333-444444444444")]
             public interface IPrinter { void Print(); }
@@ -73,6 +80,8 @@ public class ConstructTests
     static readonly string[] Expected =
     [
         "emptyCatch Bad.Swallow",
+        "fileWriter Bad.Append",
+        "fileWriter Bad.Wrap",
         "hardcodedSecret Bad",
         "hardcodedSecret Bad.Connect",
         "silentCatch Bad.Hide",

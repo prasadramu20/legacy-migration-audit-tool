@@ -105,6 +105,7 @@ sealed partial class AssemblyWalker(
             if (method.DebugInformation.GetSequencePoint(instruction) is { IsHidden: false } point) line = point;
             lines[instruction] = line;
             Literals(typeId, owner, initializer, instruction, literals, At(member, line));
+            if (IsFileWriter(instruction)) Has(typeId, owner, initializer, Constructs.FileWriter, At(member, line));
             switch (instruction.Operand)
             {
                 case MethodReference call: Call(typeId, owner, call, At(member, line)); break;
@@ -179,6 +180,43 @@ sealed partial class AssemblyWalker(
 
     [GeneratedRegex(@"\{\d+[^{}]*\}")]
     private static partial Regex Placeholder();
+
+    /// <summary>Whether an instruction creates a writer on a file, or on a stream not known to be something else.</summary>
+    static bool IsFileWriter(Instruction instruction)
+    {
+        if (instruction.OpCode.Code != Code.Newobj || instruction.Operand is not MethodReference constructor
+            || constructor.DeclaringType.FullName != "System.IO.StreamWriter" || constructor.Parameters.Count == 0)
+            return false;
+        if (constructor.Parameters[0].ParameterType.FullName == "System.String") return true;
+
+        var source = Source(instruction.Previous);
+        if (source is not null && Local(source, Code.Ldloc_0, Code.Ldloc_S, Code.Ldloc) is { } index)
+        {
+            var stored = source.Previous;
+            while (stored is not null && Local(stored, Code.Stloc_0, Code.Stloc_S, Code.Stloc) != index) stored = stored.Previous;
+            source = Source(stored?.Previous);
+        }
+
+        return source?.Operand switch
+        {
+            MethodReference { Name: ".ctor" } created => !Patterns.IsNotAFileStream(created.DeclaringType.Name),
+            MethodReference call => !Patterns.OpensNetworkStream(call.Name.StartsWith("get_") ? call.Name[4..] : call.Name),
+            _ => true,
+        };
+    }
+
+    /// <summary>
+    /// The nearest instruction back that could have supplied the stream. Those that only supply the other
+    /// arguments, such as an encoding, are passed over.
+    /// </summary>
+    static Instruction? Source(Instruction? i)
+    {
+        while (i is not null && (i.Operand is MethodReference { DeclaringType.Namespace: "System.Text" }
+                   || i.Operand is not MethodReference && i.Operand is not FieldReference && Local(i, Code.Ldloc_0, Code.Ldloc_S, Code.Ldloc) is null
+                      && i.OpCode.Code is not (Code.Ldarg or Code.Ldarg_S or >= Code.Ldarg_0 and <= Code.Ldarg_3)))
+            i = i.Previous;
+        return i;
+    }
 
     void Catches(string typeId, string owner, bool initializer, MethodDefinition method, string member, Dictionary<Instruction, SequencePoint?> lines)
     {

@@ -35,6 +35,9 @@ public static class Constructs
 
     public const string SqlConcatenation = "sqlConcatenation";
 
+    /// <summary>A writer opened on a file, or on a stream not known to lead somewhere else.</summary>
+    public const string FileWriter = "fileWriter";
+
     /// <summary>A password or key written in the code. The value is never recorded.</summary>
     public const string HardcodedSecret = "hardcodedSecret";
 }
