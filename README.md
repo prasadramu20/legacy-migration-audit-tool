@@ -113,6 +113,7 @@ Exit codes: `0` complete, `2` partial (some units were not analysed), `1` failed
 ## Limits
 
 - C# source only. VB.NET is read from compiled assemblies, which is untested.
+- Code inside `.aspx`, `.ascx` and `.master` files is not read. Code inside `.asmx`, `.ashx` and `.svc` files is read when it is C# and in a project.
 - Solution files are not read, and project conditions and wildcards are not evaluated.
 - The code pattern rules are heuristics, and their false positive rate on real code is unknown.
 - Score weights and thresholds are uncalibrated.
