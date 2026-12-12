@@ -84,6 +84,31 @@ public class RunTests
         Assert.Contains("in Client, Server", report);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Findings_of_one_rule_in_one_place_share_rows_and_keep_every_line(bool compiled)
+    {
+        // One finding for each method, which is more than one row takes.
+        var source = "class Store {\n" + string.Join("\n", Enumerable.Range(1, 12).Select(i =>
+            $"void M{i:00}() {{ new System.Runtime.Serialization.Formatters.Binary.BinaryFormatter(); }}")) + "\n}";
+        using var estate = new TempEstate();
+        if (compiled) BinaryTests.Compile(estate, "Shop.dll", "Shop", source);
+        else estate.Project("Shop", "v4.8", source);
+        using var work = new TempEstate();
+        var outDir = Path.Combine(work.Root, "out");
+
+        Assert.Equal(0, await Commands.Build().Parse(["run", estate.Root, "--db", Path.Combine(work.Root, "audit.db"), "--out", outDir]).InvokeAsync());
+
+        var report = File.ReadAllText(Path.Combine(outDir, "report.md")).Replace("\\", "");
+        Assert.Contains("Migration blockers (12)", report);
+        Assert.Contains("(8 findings)", report);
+        Assert.Contains("(4 findings)", report);
+        Assert.Equal(2, report.Split('\n').Count(l => l.Contains("| NET-SER-001 |")));
+        for (var i = 1; i <= 12; i++) Assert.Contains($"Store.M{i:00}()", report);
+        if (!compiled) Assert.Contains("Shop/Code.cs:2, 3, 4, 5, 6, 7, 8, 9 (source)", report);
+    }
+
     [Fact]
     public async Task A_missing_folder_or_database_fails()
     {
