@@ -52,6 +52,7 @@ static class SourceExtractor
         }
 
         var incomplete = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var inline = Inline(root, config, projects.Keys, diagnostics);
 
         CSharpCompilation? Compile(string path, HashSet<string> visiting)
         {
@@ -66,7 +67,8 @@ static class SourceExtractor
                 else diagnostics.Add(new Diagnostic("warning", Relative(path), $"Project reference not available: {Relative(dependency)}"));
             }
 
-            var trees = project.SourceFiles.Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), path: f));
+            var trees = project.SourceFiles.Select(f => CSharpSyntaxTree.ParseText(File.ReadAllText(f), path: f))
+                .Concat(inline[path].Select(f => CSharpSyntaxTree.ParseText(f.Code, path: f.Path)));
             diagnostics.AddRange(project.Warnings.Concat(warnings).Select(w => new Diagnostic("warning", Relative(path), w)));
             if (warnings.Count > 0 || project.Warnings.Count > 0) incomplete.Add(path);
             return compilations[path] = CSharpCompilation.Create(
@@ -103,5 +105,44 @@ static class SourceExtractor
         if (loose > 0) diagnostics.Add(new Diagnostic("warning", ".", $"{loose} C# files belong to no project and were not analysed."));
 
         return (projects, keys, failed);
+    }
+
+    /// <summary>
+    /// The code inside web service and handler files, by the project whose folder holds them, nearest first.
+    /// What cannot be read this way is reported.
+    /// </summary>
+    static ILookup<string, (string Path, string Code)> Inline(
+        string root, AuditConfig config, IEnumerable<string> projects, List<Diagnostic> diagnostics)
+    {
+        var folders = projects.ToLookup(p => Path.GetDirectoryName(p)!, StringComparer.OrdinalIgnoreCase);
+        string? Owner(string file)
+        {
+            for (var folder = Path.GetDirectoryName(file); folder is not null && folder.Length >= root.Length; folder = Path.GetDirectoryName(folder))
+                if (folders[folder].FirstOrDefault() is { } project)
+                    return project;
+            return null;
+        }
+
+        var found = new List<(string Project, string Path, string Code)>();
+        var unread = 0;
+        foreach (var file in Discovery.Files(root, "*").Where(InlineCode.CanHold).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            if (config.Excludes(Discovery.Relative(root, file))) continue;
+
+            string? code;
+            bool csharp;
+            try { (code, csharp) = InlineCode.Read(file); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; } // Reported with the markup.
+
+            if (code is null) continue;
+            if (csharp && Owner(file) is { } project) found.Add((project, file, code));
+            else unread++;
+        }
+
+        if (unread > 0)
+            diagnostics.Add(new Diagnostic("warning", ".",
+                $"{unread} .asmx, .ashx or .svc files hold code that was not analysed: not C#, or in no project."));
+
+        return found.ToLookup(f => f.Project, f => (f.Path, f.Code), StringComparer.OrdinalIgnoreCase);
     }
 }

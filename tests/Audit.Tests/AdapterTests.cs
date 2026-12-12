@@ -57,6 +57,49 @@ public class AdapterTests
         Assert.All(findings, f => Assert.All(f.Evidence, e => Assert.Equal(Confidence.Inferred, e.Confidence)));
     }
 
+    const string Service = """
+        <%@ WebService Language="C#" Class="Updater" %>
+        using System.Web.Services;
+
+        public class Updater : WebService
+        {
+            [WebMethod]
+            public string Check() { return ""; }
+        }
+        """;
+
+    [Fact]
+    public void Code_written_inside_a_web_service_file_is_analysed()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", "class A { }", "<Reference Include=\"System.Web.Services\" />");
+        estate.Write("Shop/upgrade/Updater.asmx", Service);
+        // The code is behind this one, so there is nothing more to read.
+        estate.Write("Shop/Other.asmx", """<%@ WebService Language="C#" CodeBehind="Other.asmx.cs" Class="Other" %>""");
+
+        var (output, _) = Extractor.Extract(estate.Root);
+
+        Assert.Empty(output.Diagnostics);
+        var findings = Findings(output).Where(f => f.Props["ruleId"] == "NET-WEB-003").ToList();
+        Assert.NotEmpty(findings);
+        Assert.All(findings.SelectMany(f => f.Evidence), e => Assert.Equal("Shop/upgrade/Updater.asmx", e.File));
+        var method = Assert.Single(output.Nodes, n => n.Type == NodeType.Method);
+        Assert.Equal(7, method.Evidence[0].Line);
+        var type = Assert.Single(output.Nodes, n => n.Type == NodeType.Type && n.Name == "Updater");
+        Assert.Contains(output.Edges, e => e.Type == EdgeType.Exposes && e.From == type.Id);
+    }
+
+    [Fact]
+    public void Inline_code_that_cannot_be_read_is_reported()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", "class A { }");
+        estate.Write("Shop/Basic.asmx", "<%@ WebService Language=\"VB\" Class=\"Basic\" %>\nPublic Class Basic\nEnd Class");
+        estate.Write("site/Loose.ashx", "<%@ WebHandler Language=\"C#\" Class=\"Loose\" %>\npublic class Loose { }");
+
+        var (output, _) = Extractor.Extract(estate.Root);
+
+        Assert.Contains(output.Diagnostics, d => d.Message.StartsWith("2 .asmx, .ashx or .svc files"));
+    }
+
     [Fact]
     public void A_broken_project_is_reported_and_the_rest_is_scanned()
     {
