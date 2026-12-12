@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getJson, type Report, type Scan } from './api'
+import { getJson, useFormats, type Report, type Scan } from './api'
 import { Coverage } from './views/Coverage'
 import { Dependencies } from './views/Dependencies'
 import { Findings } from './views/Findings'
@@ -42,6 +42,7 @@ export function App() {
   const [scanId, setScanId] = useState<string>()
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState<string>()
+  const printable = useFormats().some(f => f.preview)
 
   // After an audit: list the scans again and show the new one.
   const audited = useCallback((id: string) => {
@@ -104,7 +105,7 @@ export function App() {
               </select>
             </label>
           )}
-          <a className="button primary" href="#/report"><Icon name="download" />Export or print</a>
+          <a className="button primary" href="#/report"><Icon name="download" />{printable ? 'Export or print' : 'Export'}</a>
         </header>
 
         <main id="main" tabIndex={-1}>

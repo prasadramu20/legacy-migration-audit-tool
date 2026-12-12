@@ -1,19 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
-import { reportUrl, type Format, type Report } from '../api'
+import { useRef, useState } from 'react'
+import { reportUrl, useFormats, type Report } from '../api'
 import { Section } from './common'
 import { Icon } from './icons'
 
 export function Reports({ report }: { report: Report }) {
   const frame = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState<string>()
-  const [formats, setFormats] = useState<Format[]>([])
+  const formats = useFormats()
   const id = report.scan.id
   const preview = formats.find(f => f.preview)
-
-  // Which formats there are depends on the add-on packs installed.
-  useEffect(() => {
-    fetch('/api/formats').then(r => r.ok ? r.json() : []).then(setFormats, () => setFormats([]))
-  }, [])
 
   return (
     <>

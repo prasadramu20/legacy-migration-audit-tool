@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+
 // The shapes of ReportDto in src/Audit.Web/WebHost.cs.
 
 export interface Scan { id: string; root: string; startedUtc: string; toolVersion: string }
@@ -68,6 +70,15 @@ async function answer<T>(response: Response): Promise<T> {
 }
 
 export interface Format { id: string; name: string; use: string; preview: boolean }
+
+/** The report formats installed, which depend on the add-on packs. */
+export function useFormats() {
+  const [formats, setFormats] = useState<Format[]>([])
+  useEffect(() => {
+    fetch('/api/formats').then(r => r.ok ? r.json() : []).then(setFormats, () => setFormats([]))
+  }, [])
+  return formats
+}
 
 export const reportUrl = (scan: string, format: string, inline = false) =>
   `/api/scans/${encodeURIComponent(scan)}/report.${format}${inline ? '?inline=true' : ''}`
