@@ -1,13 +1,69 @@
 # Legacy Migration Audit Tool
 
-A read-only audit of legacy application estates. It reads source, compiled assemblies and configuration, builds one graph, and reports what blocks a migration, where the evidence is, and in what order to move. The name is a working title.
+**Plan a move from .NET Framework 2.0, 3.5 or 4.x to .NET 10, before you change a line of code.**
 
-**Status: v0.2, .NET only** (Framework 2.x onwards, towards .NET 10), with a web interface. Java and JavaScript are planned.
+This open-source tool audits a legacy application estate. It reads C# source, compiled assemblies and configuration, and reports what blocks the migration, where the evidence is, and in what order to move. It is read-only: it assesses and advises, and does not convert or rewrite code. The name is a working title.
 
-- Works on code that will not build.
-- Every finding names a location and how it was established: `source`, `binary` or `inferred`.
-- Nothing audited is built, loaded or run, and nothing leaves the machine.
-- It does not change code. It gives remediation advice only.
+- **Works on code that will not build.** Missing packages, old project files and lost source are normal in legacy estates. Where there is no source, it reads the DLLs and EXEs.
+- **Evidence behind every finding.** Each names a location and how it was established: `source`, `binary` or `inferred`.
+- **A plan, not only a list.** Modules are ordered into migration waves, dependencies first, with relative effort and risk bands.
+- **Your code stays on your machine.** Nothing audited is built, loaded or run, and nothing is sent anywhere.
+- **Says what it did not check.** Anything that could not be analysed is listed, and unknown is reported as unknown.
+
+**Status: v0.2, .NET only.** Java and JavaScript are planned.
+
+## What it finds
+
+22 migration blocker rules:
+
+| Area | Looks for |
+|---|---|
+| Web | ASP.NET Web Forms, `System.Web`, ASMX web services |
+| Services and communication | WCF server hosting, WCF client code, WCF RIA Services, .NET Remoting, MSMQ |
+| Runtime and threading | App domains, `Thread.Abort`, delegate `BeginInvoke`, Windows Workflow Foundation, COM+ (`System.EnterpriseServices`) |
+| Data and serialization | LINQ to SQL, `BinaryFormatter` |
+| Security | Code Access Security |
+| Windows dependencies | COM interop, registry, event log, Directory Services |
+| Client | Silverlight |
+
+You can add rules of your own in YAML, for example for an internal framework.
+
+It also lists modules, target frameworks, NuGet packages, third-party DLLs, data stores and endpoints, and shows dependencies and cycles between modules.
+
+## Example
+
+This is from the report on the [sample estate](samples/legacy-estate) included here, which targets .NET Framework 3.5 to 4.5:
+
+| Wave | Module | Effort | Risk | Blocker findings |
+|---|---|---|---|---|
+| 1 | Shop.Core | M | M | 6 |
+| 2 | Shop.Services | S | S | 1 |
+| 2 | Shop.Billing | S | S | 2 |
+| 2 | Shop.Web | S | S | 2 |
+
+Each finding says what is affected, where, and what to do about it. Reports are written as Markdown and SARIF, and can be browsed in a local web interface.
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["C# source<br>DLLs and EXEs<br>configuration"] --> B[".NET adapter"]
+  B --> C["One graph<br>(SQLite)"]
+  C --> D["Blocker rules<br>waves and scoring"]
+  D --> E["Reports<br>web interface"]
+```
+
+Parsing and analysis are deterministic: the same input gives the same findings.
+
+## What it can read
+
+| Input | Support |
+|---|---|
+| .NET Framework 2.0 and later, C# source | Yes |
+| Compiled assemblies, with or without source | Yes |
+| VB.NET | From compiled assemblies only, untested |
+| ASP.NET markup (`.aspx`, `.ascx`, `.master`) | Listed as endpoints. Code written inside them is not read |
+| Java, JavaScript | Not yet |
 
 ## Quick start
 
@@ -54,13 +110,6 @@ dotnet run --project src/Audit.Cli -- ui
 ```
 
 Open the address it prints, with its `?key=` part, and choose **New audit**. It is served to this machine only. It has no sign-in: another user of the machine could read results while it runs, but cannot start an audit without the key.
-
-## What is reported
-
-- Inventory: modules, target frameworks, packages, data stores, endpoints.
-- Migration blockers (22 rules), such as Web Forms, Remoting, `BinaryFormatter` and AppDomains.
-- Module dependencies, cycles and a wave plan with relative effort and risk bands.
-- What could not be analysed.
 
 ## Better results
 
@@ -115,10 +164,10 @@ Exit codes: `0` complete, `2` partial (some units were not analysed), `1` failed
 - C# source only. VB.NET is read from compiled assemblies, which is untested.
 - Code inside `.aspx`, `.ascx` and `.master` files is not read. Code inside `.asmx`, `.ashx` and `.svc` files is read when it is C# and in a project.
 - Solution files are not read, and project conditions and wildcards are not evaluated.
-- The code pattern rules are heuristics, and their false positive rate on real code is unknown.
+- The code pattern rules are heuristics, and their false positive rate has not been measured. Check findings before acting on them.
 - Score weights and thresholds are uncalibrated.
 - The SARIF output has not been validated against its schema or loaded into another tool.
-- Tested on small samples and one synthetic graph, not yet on a real estate.
+- Tried on small samples, one synthetic graph and one open-source application of about 80,000 lines, not yet on a large estate.
 
 ## Development
 
