@@ -1,0 +1,16 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/architecture/blazor-for-web-forms-developers/introduction
+id: NET-WEB-001
+version: 2
+family: blocker
+title: ASP.NET Web Forms is not supported on modern .NET
+category: web
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  inherits:
+    - System.Web.UI.Page
+    - System.Web.UI.UserControl
+    - System.Web.UI.MasterPage
+severity: blocker
+effort: L
+remediation: Rewrite the page in Razor Pages, Blazor or a single-page application.

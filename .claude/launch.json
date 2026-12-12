@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "audit-ui",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/Audit.Cli", "--", "ui", "--port", "5180"],
+      "port": 5180
+    }
+  ]
+}

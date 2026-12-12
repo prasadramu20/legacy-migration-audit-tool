@@ -1,0 +1,15 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/compatibility/unsupported-apis
+id: NET-THR-001
+version: 1
+family: blocker
+title: Thread.Abort throws on modern .NET
+category: threading
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Threading.Thread.Abort
+    - System.Threading.Thread.ResetAbort
+severity: high
+effort: M
+remediation: Stop work cooperatively with CancellationToken.

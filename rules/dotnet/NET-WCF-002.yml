@@ -1,0 +1,19 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+# https://github.com/dotnet/wcf
+id: NET-WCF-002
+version: 2
+family: blocker
+title: WCF client code needs the System.ServiceModel packages
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.ServiceModel.ClientBase
+    - System.ServiceModel.DuplexClientBase
+    - System.ServiceModel.ChannelFactory
+    - System.ServiceModel.DuplexChannelFactory
+per: type
+severity: low
+effort: S
+remediation: Add the WCF client packages, such as System.ServiceModel.Http and System.ServiceModel.NetTcp, and check that each binding in use is supported by them.

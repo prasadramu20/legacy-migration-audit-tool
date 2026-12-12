@@ -1,0 +1,16 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/windows-compat-pack
+id: NET-WIN-003
+version: 1
+family: blocker
+title: System.DirectoryServices is Windows only
+category: platform
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.DirectoryServices.*
+    - System.DirectoryServices.DirectoryEntry
+    - System.DirectoryServices.DirectorySearcher
+severity: medium
+effort: M
+remediation: Keep the code on Windows with the compatibility pack, or use an LDAP library that fits the hosting target.

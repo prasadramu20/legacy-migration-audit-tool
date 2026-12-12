@@ -1,0 +1,16 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+# https://learn.microsoft.com/dotnet/core/compatibility/unsupported-apis
+id: NET-APP-001
+version: 1
+family: blocker
+title: Creating and unloading app domains is not supported
+category: runtime
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.AppDomain.CreateDomain
+    - System.AppDomain.Unload
+severity: blocker
+effort: M
+remediation: Use AssemblyLoadContext to load code, and separate processes or containers to isolate it.

@@ -1,0 +1,1 @@
+<%@ ServiceHost Language="C#" Service="Shop.Services.OrderService" CodeBehind="OrderService.svc.cs" %>

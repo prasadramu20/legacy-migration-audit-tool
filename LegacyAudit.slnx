@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/adapters/" />
+  <Folder Name="/adapters/dotnet/">
+    <Project Path="adapters/dotnet/Audit.Adapter.DotNet/Audit.Adapter.DotNet.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Audit.Analyzers/Audit.Analyzers.csproj" />
+    <Project Path="src/Audit.Cli/Audit.Cli.csproj" />
+    <Project Path="src/Audit.Reporting/Audit.Reporting.csproj" />
+    <Project Path="src/Audit.Schema/Audit.Schema.csproj" />
+    <Project Path="src/Audit.Store.Sqlite/Audit.Store.Sqlite.csproj" />
+    <Project Path="src/Audit.Store/Audit.Store.csproj" />
+    <Project Path="src/Audit.Web/Audit.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Audit.Tests/Audit.Tests.csproj" />
+  </Folder>
+</Solution>

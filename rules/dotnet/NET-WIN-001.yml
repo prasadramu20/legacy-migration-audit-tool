@@ -1,0 +1,16 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/modernize
+# https://learn.microsoft.com/dotnet/core/porting/windows-compat-pack
+id: NET-WIN-001
+version: 1
+family: blocker
+title: The Windows registry limits hosting to Windows
+category: platform
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - Microsoft.Win32.Registry
+    - Microsoft.Win32.RegistryKey
+severity: medium
+effort: S
+remediation: Move settings to configuration, or keep the code on Windows and guard it with a platform check.

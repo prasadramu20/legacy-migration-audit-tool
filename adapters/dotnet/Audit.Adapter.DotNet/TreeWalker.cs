@@ -1,0 +1,285 @@
+using Audit.Schema;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace Audit.Adapter.DotNet;
+
+/// <summary>Walks one file: declarations become nodes, names become CALLS, USES_API and inheritance edges.</summary>
+sealed class TreeWalker(
+    GraphBuilder graph, SemanticModel model, IReadOnlyDictionary<string, string> modules, string module, string file) : CSharpSyntaxWalker
+{
+    static readonly SymbolDisplayFormat Qualified = new(
+        typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
+
+    /// <summary>The innermost declared type or method; the module outside any type.</summary>
+    string _owner = "";
+
+    public override void VisitCompilationUnit(CompilationUnitSyntax node)
+    {
+        _owner = module;
+        base.VisitCompilationUnit(node);
+    }
+
+    public override void VisitUsingDirective(UsingDirectiveSyntax node) { }
+
+    public override void VisitNamespaceDeclaration(NamespaceDeclarationSyntax node)
+    {
+        foreach (var member in node.Members) Visit(member);
+    }
+
+    public override void VisitFileScopedNamespaceDeclaration(FileScopedNamespaceDeclarationSyntax node)
+    {
+        foreach (var member in node.Members) Visit(member);
+    }
+
+    public override void VisitClassDeclaration(ClassDeclarationSyntax node) => Type(node, () => base.VisitClassDeclaration(node));
+    public override void VisitStructDeclaration(StructDeclarationSyntax node) => Type(node, () => base.VisitStructDeclaration(node));
+    public override void VisitInterfaceDeclaration(InterfaceDeclarationSyntax node) => Type(node, () => base.VisitInterfaceDeclaration(node));
+    public override void VisitRecordDeclaration(RecordDeclarationSyntax node) => Type(node, () => base.VisitRecordDeclaration(node));
+    public override void VisitEnumDeclaration(EnumDeclarationSyntax node) => Type(node, () => base.VisitEnumDeclaration(node));
+
+    public override void VisitMethodDeclaration(MethodDeclarationSyntax node) => Method(node, () => base.VisitMethodDeclaration(node));
+    public override void VisitConstructorDeclaration(ConstructorDeclarationSyntax node) => Method(node, () => base.VisitConstructorDeclaration(node));
+
+    void Type(BaseTypeDeclarationSyntax node, Action walk)
+    {
+        if (model.GetDeclaredSymbol(node) is not { } symbol) { walk(); return; }
+
+        var id = TypeNode(symbol, node.Identifier.GetLocation());
+        graph.SourceType(id);
+        var parent = symbol.ContainingType is { } outer ? InternalTypeId(outer) : module;
+        graph.Edge(EdgeType.Contains, parent, id, At(node.Identifier.GetLocation()));
+
+        foreach (var entry in node.BaseList?.Types ?? [])
+        {
+            var location = entry.Type.GetLocation();
+            if (model.GetTypeInfo(entry.Type).Type is not INamedTypeSymbol type) continue;
+
+            // Roslyn reports an unresolved base name as a class, so a missing interface reads as INHERITS.
+            var kind = type.TypeKind == TypeKind.Interface && symbol.TypeKind != TypeKind.Interface
+                ? EdgeType.Implements
+                : EdgeType.Inherits;
+
+            if (type.TypeKind == TypeKind.Error)
+                graph.Edge(kind, id, Unresolved(entry.Type, location), At(location, Confidence.Inferred));
+            else if (type.Locations.Any(l => l.IsInSource) || type.ContainingAssembly is ISourceAssemblySymbol)
+                graph.Edge(kind, id, InternalTypeId(type.OriginalDefinition), At(location));
+            else
+                graph.Edge(kind, id, External(Name(type), location), At(location));
+        }
+
+        Within(id, walk);
+    }
+
+    void Method(BaseMethodDeclarationSyntax node, Action walk)
+    {
+        if (model.GetDeclaredSymbol(node) is not { } symbol) { walk(); return; }
+
+        var location = node is MethodDeclarationSyntax m ? m.Identifier.GetLocation() : ((ConstructorDeclarationSyntax)node).Identifier.GetLocation();
+        var id = MethodNode(symbol, location);
+        var typeId = InternalTypeId(symbol.ContainingType);
+        graph.SourceMethod(typeId, symbol.MetadataName, symbol.Parameters.Length, id,
+            symbol.Parameters.Any(p => p.Type.TypeKind == TypeKind.Error));
+        graph.Edge(EdgeType.Contains, typeId, id, At(location));
+        graph.SetIfAbsent(id, Props.Complexity, Complexity(node).ToString(System.Globalization.CultureInfo.InvariantCulture));
+        Within(id, walk);
+    }
+
+    static int Complexity(SyntaxNode method) => 1 + method.DescendantNodes().Count(n => n.Kind() is
+        SyntaxKind.IfStatement or SyntaxKind.ForStatement or SyntaxKind.ForEachStatement or SyntaxKind.ForEachVariableStatement
+        or SyntaxKind.WhileStatement or SyntaxKind.DoStatement or SyntaxKind.CaseSwitchLabel or SyntaxKind.CasePatternSwitchLabel
+        or SyntaxKind.SwitchExpressionArm or SyntaxKind.CatchClause or SyntaxKind.ConditionalExpression
+        or SyntaxKind.LogicalAndExpression or SyntaxKind.LogicalOrExpression or SyntaxKind.CoalesceExpression);
+
+    void Within(string owner, Action walk)
+    {
+        var previous = _owner;
+        _owner = owner;
+        walk();
+        _owner = previous;
+    }
+
+    public override void VisitFieldDeclaration(FieldDeclarationSyntax node)
+    {
+        foreach (var variable in node.Declaration.Variables)
+            if (model.GetDeclaredSymbol(variable) is IFieldSymbol { IsStatic: true, IsConst: false } field
+                && (!field.IsReadOnly || IsCollection(field.Type)))
+                graph.Has(_owner, Constructs.StaticMutableState, At(variable.Identifier.GetLocation()));
+        base.VisitFieldDeclaration(node);
+    }
+
+    // Collections that stay writable behind a readonly field. Immutable and concurrent ones are left out.
+    static bool IsCollection(ITypeSymbol type) =>
+        type is INamedTypeSymbol { Name: "Dictionary" or "List" or "HashSet" or "Queue" or "Stack" or "Hashtable" or "ArrayList" };
+
+    public override void VisitCatchClause(CatchClauseSyntax node)
+    {
+        if (node.Block.Statements.Count == 0)
+            graph.Has(_owner, Constructs.EmptyCatch, At(node.CatchKeyword.GetLocation()));
+        else if (!node.Block.DescendantNodes().Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax
+            || n is InvocationExpressionSyntax call && Patterns.Logs(call.Expression.ToString())))
+            graph.Has(_owner, Constructs.SilentCatch, At(node.CatchKeyword.GetLocation()));
+        base.VisitCatchClause(node);
+    }
+
+    public override void VisitBinaryExpression(BinaryExpressionSyntax node)
+    {
+        // Only the top of a chain of '+', so that one statement is one match.
+        if (node.IsKind(SyntaxKind.AddExpression) && !(node.Parent?.IsKind(SyntaxKind.AddExpression) ?? false)
+            && !model.GetConstantValue(node).HasValue)
+        {
+            var literals = node.DescendantNodes().OfType<LiteralExpressionSyntax>()
+                .Where(l => l.IsKind(SyntaxKind.StringLiteralExpression)).Select(l => l.Token.ValueText);
+            if (Patterns.Sql(string.Join(" ", literals)))
+                graph.Has(_owner, Constructs.SqlConcatenation, At(node.GetLocation()));
+        }
+
+        base.VisitBinaryExpression(node);
+    }
+
+    public override void VisitInterpolatedStringExpression(InterpolatedStringExpressionSyntax node)
+    {
+        if (!model.GetConstantValue(node).HasValue && node.Contents.OfType<InterpolationSyntax>().Any()
+            && Patterns.Sql(string.Join(" ", node.Contents.OfType<InterpolatedStringTextSyntax>().Select(t => t.TextToken.ValueText))))
+            graph.Has(_owner, Constructs.SqlConcatenation, At(node.GetLocation()));
+        base.VisitInterpolatedStringExpression(node);
+    }
+
+    public override void VisitLiteralExpression(LiteralExpressionSyntax node)
+    {
+        if (node.IsKind(SyntaxKind.StringLiteralExpression) && Patterns.Secret(AssignedTo(node), node.Token.ValueText))
+            graph.Has(_owner, Constructs.HardcodedSecret, At(node.GetLocation()));
+    }
+
+    /// <summary>The variable, field or property a literal is stored in, if it is stored directly.</summary>
+    static string? AssignedTo(LiteralExpressionSyntax literal) => literal.Parent switch
+    {
+        EqualsValueClauseSyntax { Parent: VariableDeclaratorSyntax variable } => variable.Identifier.Text,
+        EqualsValueClauseSyntax { Parent: PropertyDeclarationSyntax property } => property.Identifier.Text,
+        AssignmentExpressionSyntax { Left: IdentifierNameSyntax name } => name.Identifier.Text,
+        AssignmentExpressionSyntax { Left: MemberAccessExpressionSyntax access } => access.Name.Identifier.Text,
+        _ => null,
+    };
+
+    public override void VisitIdentifierName(IdentifierNameSyntax node) => Reference(node);
+
+    public override void VisitGenericName(GenericNameSyntax node)
+    {
+        Reference(node);
+        base.VisitGenericName(node);
+    }
+
+    void Reference(SimpleNameSyntax node)
+    {
+        if (node.IsVar) return;
+        var info = model.GetSymbolInfo(node);
+        var symbol = info.Symbol ?? info.CandidateSymbols.FirstOrDefault();
+
+        if (symbol is null or IErrorTypeSymbol)
+        {
+            // A qualified name is kept whole, or its namespace would be lost.
+            TypeSyntax written = node.Parent is QualifiedNameSyntax qualified && qualified.Right == node ? qualified : node;
+            if (LooksLikeType(node)) graph.Edge(EdgeType.UsesApi, _owner, Unresolved(written, node.GetLocation()), At(node.GetLocation(), Confidence.Inferred));
+            return;
+        }
+
+        var location = node.GetLocation();
+        switch (symbol)
+        {
+            case INamedTypeSymbol type:
+                Use(type, location);
+                break;
+
+            // A constructor or attribute name stands for its type.
+            case IMethodSymbol { MethodKind: MethodKind.Constructor } constructor:
+                Use(constructor.ContainingType, location);
+                break;
+
+            case IMethodSymbol { ContainingType: { } owner } method when method.MethodKind is MethodKind.Ordinary or MethodKind.ReducedExtension:
+                var definition = (method.ReducedFrom ?? method).OriginalDefinition;
+                if (definition.Locations.Any(l => l.IsInSource) || definition.ContainingAssembly is ISourceAssemblySymbol)
+                    graph.Edge(EdgeType.Calls, _owner, MethodId(definition), At(location));
+                else
+                {
+                    Use(owner, location);
+                    Member(definition, location);
+                }
+                break;
+
+            case IPropertySymbol { ContainingType: { } owner } property when property.ContainingAssembly is not ISourceAssemblySymbol:
+                Use(owner, location);
+                Member(property, location);
+                break;
+        }
+    }
+
+    // Names in type positions, attributes, and a capitalised receiver such as Registry.LocalMachine.
+    bool LooksLikeType(SimpleNameSyntax node)
+    {
+        ExpressionSyntax whole = node.Parent is QualifiedNameSyntax q && q.Right == node ? q : node;
+        if (node.Parent is QualifiedNameSyntax left && left.Left == node) return false;
+        if (SyntaxFacts.IsInTypeOnlyContext(whole)) return !node.Ancestors().Any(a => a is BaseListSyntax);
+        return node.Parent is MemberAccessExpressionSyntax access && access.Expression == node
+            && char.IsUpper(node.Identifier.Text[0]);
+    }
+
+    /// <summary>A name that does not resolve, with every qualified name the file's usings allow for it.</summary>
+    string Unresolved(TypeSyntax syntax, Location location)
+    {
+        var written = syntax.ToString().Replace("global::", "");
+        var generic = written.IndexOf('<');
+        if (generic >= 0) written = written[..generic];
+
+        var names = new List<string> { written };
+        if (syntax.Parent is AttributeSyntax || syntax.Parent?.Parent is AttributeSyntax) names.Add(written + "Attribute");
+
+        var namespaces = syntax.SyntaxTree.GetRoot().DescendantNodes().OfType<UsingDirectiveSyntax>()
+            .Where(u => u.Alias is null && u.StaticKeyword == default && u.Name is not null)
+            .Select(u => u.Name!.ToString());
+        var candidates = namespaces.SelectMany(ns => names.Select(n => $"{ns}.{n}")).Concat(names)
+            .Distinct().Order(StringComparer.Ordinal).ToList();
+        var joined = string.Join(';', candidates);
+
+        return graph.Node(NodeType.ExternalApi, Identity.NodeId(NodeType.ExternalApi, "unresolved", written, joined), written,
+            At(location, Confidence.Inferred), (Props.Unresolved, "true"), (Props.Candidates, joined));
+    }
+
+    void Use(INamedTypeSymbol type, Location location)
+    {
+        if (type.TypeKind == TypeKind.Error || type.SpecialType != SpecialType.None) return;
+        if (type.ContainingAssembly is ISourceAssemblySymbol || type.Locations.Any(l => l.IsInSource)) return;
+        graph.Edge(EdgeType.UsesApi, _owner, External(Name(type), location), At(location));
+    }
+
+    void Member(ISymbol member, Location location) =>
+        graph.Edge(EdgeType.UsesApi, _owner, External($"{Name(member.ContainingType)}.{member.Name}", location), At(location));
+
+    static string Name(INamedTypeSymbol type) => type.OriginalDefinition.ToDisplayString(Qualified);
+
+    string External(string qualifiedName, Location location) =>
+        graph.Node(NodeType.ExternalApi, Identity.NodeId(NodeType.ExternalApi, qualifiedName), qualifiedName,
+            At(location), (Props.QualifiedName, qualifiedName));
+
+    string Module(IAssemblySymbol assembly) => modules.GetValueOrDefault(assembly.Name, assembly.Name);
+
+    string InternalTypeId(INamedTypeSymbol type) =>
+        Names.TypeId(Module(type.ContainingAssembly), Names.Key(type));
+
+    string TypeNode(INamedTypeSymbol type, Location location) =>
+        graph.Node(NodeType.Type, InternalTypeId(type), type.ToDisplayString(), At(location),
+            (Props.QualifiedName, type.ToDisplayString()), (Props.Language, "dotnet"));
+
+    // The declaring file emits the node. Ingest drops calls to methods that have none, such as implicit ones.
+    string MethodId(IMethodSymbol method) =>
+        Names.MethodId(Module(method.ContainingAssembly), Names.Key(method));
+
+    string MethodNode(IMethodSymbol method, Location location) =>
+        graph.Node(NodeType.Method, MethodId(method), method.ToDisplayString(), At(location), (Props.Language, "dotnet"));
+
+    Evidence At(Location location, Confidence confidence = Confidence.Source)
+    {
+        var start = location.GetLineSpan().StartLinePosition;
+        return new Evidence(file, start.Line + 1, start.Character + 1, confidence);
+    }
+}

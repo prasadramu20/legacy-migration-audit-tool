@@ -1,0 +1,15 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-ENT-001
+version: 1
+family: blocker
+title: System.EnterpriseServices (COM+) is not supported
+category: runtime
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.EnterpriseServices.*
+    - System.EnterpriseServices.ServicedComponent
+severity: blocker
+effort: L
+remediation: Replace distributed transactions, pooling and other COM+ services in the application.

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\Audit.Store.Sqlite\Audit.Store.Sqlite.csproj" />
+    <ProjectReference Include="..\Audit.Analyzers\Audit.Analyzers.csproj" />
+    <ProjectReference Include="..\Audit.Reporting\Audit.Reporting.csproj" />
+    <ProjectReference Include="..\Audit.Web\Audit.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" Version="3.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Run as a separate process; referenced so that it is built and copied beside the CLI. -->
+    <ProjectReference Include="..\..\adapters\dotnet\Audit.Adapter.DotNet\Audit.Adapter.DotNet.csproj" />
+    <None Include="..\..\rules\**\*.yml" Link="rules\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The built web interface (npm run build in ui/), served by the ui command. Absent until it is built. -->
+    <None Include="..\..\ui\dist\**\*" Link="wwwroot\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <AssemblyName>legacyaudit</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+</Project>

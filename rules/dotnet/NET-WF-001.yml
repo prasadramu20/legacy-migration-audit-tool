@@ -1,0 +1,15 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-WF-001
+version: 1
+family: blocker
+title: Windows Workflow Foundation is not supported
+category: workflow
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Workflow.*
+    - System.Activities.*
+severity: blocker
+effort: XL
+remediation: Redesign the workflows, or assess the third-party CoreWF port.

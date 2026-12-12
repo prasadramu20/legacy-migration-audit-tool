@@ -1,0 +1,15 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/windows-compat-pack
+id: NET-WIN-002
+version: 1
+family: blocker
+title: The Windows event log limits hosting to Windows
+category: platform
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Diagnostics.EventLog
+    - System.Diagnostics.EventLog.*
+severity: low
+effort: S
+remediation: Log through a logging abstraction, and keep the event log as a Windows-only sink if it is needed.

@@ -1,0 +1,13 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/lifecycle/products/silverlight-5
+id: NET-SL-001
+version: 1
+family: blocker
+title: Silverlight has no path to modern .NET
+category: web
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  targetFramework: [silverlight]
+severity: blocker
+effort: XL
+remediation: Silverlight is out of support. Rewrite the client, for example in Blazor or a single-page application, and keep its services as an API.

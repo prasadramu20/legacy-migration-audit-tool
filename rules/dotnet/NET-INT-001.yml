@@ -1,0 +1,14 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/standard/native-interop/cominterop
+id: NET-INT-001
+version: 1
+family: blocker
+title: COM interop ties the code to Windows
+category: interop
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Runtime.InteropServices.ComImportAttribute
+severity: medium
+effort: M
+remediation: Isolate the COM calls behind an interface, and replace the component or keep that part on Windows.

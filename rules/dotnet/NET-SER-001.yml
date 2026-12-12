@@ -1,0 +1,14 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/compatibility/serialization/9.0/binaryformatter-removal
+id: NET-SER-001
+version: 1
+family: blocker
+title: BinaryFormatter is not available on modern .NET
+category: serialization
+appliesTo: { language: dotnet, targetAtLeast: "9.0" }
+match:
+  usesApi:
+    - System.Runtime.Serialization.Formatters.Binary.BinaryFormatter
+severity: blocker
+effort: M
+remediation: Replace with System.Text.Json or another safe serializer, and plan for data already persisted.

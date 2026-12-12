@@ -1,0 +1,16 @@
+# Not yet checked against Microsoft documentation.
+id: NET-WEB-003
+version: 1
+family: blocker
+title: ASMX web services are not supported on modern .NET
+category: web
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Web.Services.*
+    - System.Web.Services.WebService
+    - System.Web.Services.WebMethodAttribute
+    - System.Web.Services.WebServiceAttribute
+severity: blocker
+effort: L
+remediation: Rebuild the service as an ASP.NET Core API, or with CoreWCF where SOAP clients must keep working.

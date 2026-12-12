@@ -1,0 +1,14 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-RPC-002
+version: 1
+family: blocker
+title: .NET Remoting is configured
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  configElement:
+    - { element: system.runtime.remoting }
+severity: blocker
+effort: L
+remediation: Replace the remoting configuration along with the code that depends on it.

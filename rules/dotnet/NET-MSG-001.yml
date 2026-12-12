@@ -1,0 +1,14 @@
+# Checked 2026-12-11 against a Microsoft Q&A answer only; no documentation page was found.
+id: NET-MSG-001
+version: 1
+family: blocker
+title: MSMQ (System.Messaging) is not available on modern .NET
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Messaging.*
+    - System.Messaging.MessageQueue
+severity: blocker
+effort: L
+remediation: Move to a supported message broker, and plan how queued messages are carried over.

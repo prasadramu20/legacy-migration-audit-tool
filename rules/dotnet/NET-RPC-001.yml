@@ -1,0 +1,18 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-RPC-001
+version: 1
+family: blocker
+title: .NET Remoting is not supported on modern .NET
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Runtime.Remoting.*
+    - System.Runtime.Remoting.RemotingConfiguration
+    - System.Runtime.Remoting.Channels.ChannelServices
+    - System.Runtime.Remoting.Channels.Tcp.TcpChannel
+    - System.Runtime.Remoting.Channels.Http.HttpChannel
+severity: blocker
+effort: L
+remediation: Use HTTP or gRPC across machines, and pipes or memory-mapped files on one machine.

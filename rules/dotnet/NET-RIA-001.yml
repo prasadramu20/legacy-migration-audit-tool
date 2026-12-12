@@ -1,0 +1,25 @@
+# Checked 2026-12-12:
+# https://github.com/OpenRIAServices/OpenRiaServices
+id: NET-RIA-001
+version: 1
+family: blocker
+title: WCF RIA Services is not available on modern .NET
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  # The full names are listed as well, so that they match where the RIA assemblies are missing.
+  usesApi:
+    - System.ServiceModel.DomainServices.*
+    - System.ServiceModel.DomainServices.Server.DomainService
+    - System.ServiceModel.DomainServices.Server.ApplicationServices.AuthenticationBase
+    - System.ServiceModel.DomainServices.Hosting.EnableClientAccessAttribute
+    - System.ServiceModel.DomainServices.Hosting.DomainServiceHost
+    - System.ServiceModel.DomainServices.EntityFramework.LinqToEntitiesDomainService
+    - System.ServiceModel.DomainServices.LinqToSql.LinqToSqlDomainService
+    - Microsoft.ServiceModel.DomainServices.LinqToSql.LinqToSqlDomainService
+    - System.ServiceModel.DomainServices.Client.DomainContext
+    - System.ServiceModel.DomainServices.Client.Entity
+per: type
+severity: high
+effort: L
+remediation: Move to Open RIA Services, the open-source successor that runs on modern .NET with new packages and namespaces, or replace the domain services with a web API.

@@ -1,0 +1,15 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-CAS-001
+version: 1
+family: blocker
+title: Code Access Security is not supported
+category: security
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Security.Permissions.*
+    - System.Security.CodeAccessPermission
+severity: medium
+effort: M
+remediation: Remove it, and rely on operating system boundaries such as accounts, containers or virtual machines.

@@ -1,0 +1,7 @@
+<Project>
+  <!-- Drops the compiled sample into the estate, as a deployed copy would be. The folder is not committed.
+       The vendor stub is left out on purpose: the audit must cope with a dependency it cannot see. -->
+  <Target Name="DropIntoEstate" AfterTargets="Build" Condition="'$(MSBuildProjectName)' != 'Vendor.Payments'">
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)$(TargetName).pdb" DestinationFolder="$(MSBuildThisFileDirectory)../legacy-estate/deployed" />
+  </Target>
+</Project>

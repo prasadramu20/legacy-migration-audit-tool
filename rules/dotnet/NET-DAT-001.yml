@@ -1,0 +1,15 @@
+# Checked 2026-12-11 (documented as a .NET Framework component):
+# https://learn.microsoft.com/dotnet/framework/data/adonet/sql/linq/
+id: NET-DAT-001
+version: 1
+family: blocker
+title: LINQ to SQL has no successor on modern .NET
+category: data
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Data.Linq.*
+    - System.Data.Linq.DataContext
+severity: blocker
+effort: L
+remediation: Move the data access to Entity Framework Core.

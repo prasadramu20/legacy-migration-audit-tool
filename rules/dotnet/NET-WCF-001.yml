@@ -1,0 +1,31 @@
+# Checked 2026-12-11:
+# https://learn.microsoft.com/dotnet/core/porting/net-framework-tech-unavailable
+id: NET-WCF-001
+version: 3
+family: blocker
+title: WCF server hosting is not built into modern .NET
+category: communication
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.ServiceModel.ServiceHost
+    - System.ServiceModel.ServiceContractAttribute
+    - System.ServiceModel.ServiceBehaviorAttribute
+  # A generated service reference declares the contract on the calling side. NET-WCF-002 reports that.
+  unlessUses:
+    - System.CodeDom.Compiler.GeneratedCodeAttribute
+  # A client that declares a contract itself is not hosting it either.
+  unlessClientOnly:
+    calls:
+      - System.ServiceModel.ChannelFactory
+      - System.ServiceModel.DuplexChannelFactory
+      - System.ServiceModel.ClientBase
+      - System.ServiceModel.DuplexClientBase
+    hosts:
+      - System.ServiceModel.ServiceHost
+      - System.ServiceModel.ServiceHostBase
+      - System.ServiceModel.Activation.ServiceHostFactory
+      - System.ServiceModel.ServiceBehaviorAttribute
+severity: high
+effort: L
+remediation: Host with the CoreWCF packages, or move to gRPC or an HTTP API.
