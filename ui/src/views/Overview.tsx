@@ -15,15 +15,15 @@ export function Overview({ report }: { report: Report }) {
   const name = report.scan.root.split(/[\\/]/).filter(Boolean).pop() ?? report.scan.root
   const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 
-  const stats: { name: string; value: string; icon: IconName; note?: string }[] = [
+  const stats: { name: string; value: string; icon: IconName; note?: string; tone?: string }[] = [
     { name: 'Modules', value: String(report.modules.length), icon: 'inventory' },
     {
       name: 'Lines of code', value: sized.length ? lines.toLocaleString() : 'unknown', icon: 'code',
       note: sized.length && sized.length < report.modules.length ? `known for ${sized.length} of ${report.modules.length} modules` : undefined,
     },
-    { name: 'Migration blockers', value: String(blockers.length), icon: 'findings' },
-    { name: 'NFR indicators', value: categories.length ? String(nfr.length) : 'not assessed', icon: 'gauge' },
-    { name: 'Migration waves', value: String(waves.length), icon: 'waves' },
+    { name: 'Migration blockers', value: String(blockers.length), icon: 'findings', tone: 'red' },
+    { name: 'NFR indicators', value: categories.length ? String(nfr.length) : 'not assessed', icon: 'gauge', tone: 'amber' },
+    { name: 'Migration waves', value: String(waves.length), icon: 'waves', tone: 'green' },
     { name: 'Diagnostics', value: String(report.diagnostics.length), icon: 'eye', note: 'not or partly analysed' },
   ]
 
@@ -46,7 +46,7 @@ export function Overview({ report }: { report: Report }) {
 
       <div className="stats">
         {stats.map(s => (
-          <div className="stat" key={s.name}>
+          <div className={`stat ${s.tone ?? ''}`} key={s.name}>
             <span className="chip"><Icon name={s.icon} /></span>
             <div>
               <div className="value">{s.value}</div>

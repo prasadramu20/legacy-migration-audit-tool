@@ -43,6 +43,9 @@ export function App() {
   const [report, setReport] = useState<Report>()
   const [error, setError] = useState<string>()
   const printable = useFormats().some(f => f.preview)
+  // Remembered between visits, so the choice is made once.
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('sidebar') === 'collapsed')
+  useEffect(() => localStorage.setItem('sidebar', collapsed ? 'collapsed' : 'open'), [collapsed])
 
   // After an audit: list the scans again and show the new one.
   const audited = useCallback((id: string) => {
@@ -73,23 +76,29 @@ export function App() {
   const title = VIEWS.find(v => v.id === view)!.name
 
   return (
-    <div className="app">
+    <div className={collapsed ? 'app collapsed' : 'app'}>
       <a className="skip" href="#main" onClick={e => { e.preventDefault(); document.getElementById('main')?.focus() }}>Skip to content</a>
       <aside className="sidebar">
         <div className="brand">
           <span className="mark"><Icon name="logo" /></span>
-          <span>Migration audit<small>Legacy estate analysis</small></span>
+          <span className="name">Migration audit<small>Legacy estate analysis</small></span>
+          <button type="button" className="collapse" onClick={() => setCollapsed(c => !c)} aria-expanded={!collapsed}
+            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>
+            <Icon name="sidebar" />
+          </button>
         </div>
         <nav aria-label="Sections">
           {VIEWS.map(v => (
-            <a key={v.id} href={`#/${v.id}`} aria-current={v.id === view ? 'page' : undefined}>
+            <a key={v.id} href={`#/${v.id}`} aria-current={v.id === view ? 'page' : undefined} title={collapsed ? v.name : undefined}>
               <Icon name={v.id} />
-              {v.name}
+              <span className="label">{v.name}</span>
               {v.id === 'findings' && report && <span className="count">{report.findings.length}</span>}
             </a>
           ))}
         </nav>
-        <p className="confidential"><Icon name="lock" />Reports describe internal systems. Treat them as confidential.</p>
+        <p className="confidential" title="Reports describe internal systems. Treat them as confidential.">
+          <Icon name="lock" /><span className="label">Reports describe internal systems. Treat them as confidential.</span>
+        </p>
       </aside>
 
       <div className="page">

@@ -1,5 +1,6 @@
 // Drawn here, so that nothing is fetched from elsewhere.
 const PATHS = {
+  sidebar: 'M4 4h16v16H4zM9 4v16',
   logo: 'M12 3l8 4.5-8 4.5-8-4.5zM4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5',
   new: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8v8M8 12h8',
   folder: 'M3 6h6l2 2h10v11H3z',
