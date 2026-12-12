@@ -133,13 +133,48 @@ public static partial class Report
             return;
         }
 
-        blocks.Add(new Table(["Severity", "Rule", "Category", "Finding", "Affected", "Evidence", "Remediation"],
-            findings.Select(f => new[]
-            {
-                f.Severity, f.RuleId, f.Category, f.Title,
-                string.Join('\n', new[] { f.Affected, f.Matched, f.Module.Length > 0 && f.Module != f.Affected ? $"in {f.Module}" : "" }.Where(x => x.Length > 0)),
-                string.Join('\n', f.Evidence.Select(Location).Distinct()), f.Remediation,
-            }).ToList()));
+        var rows = Grouped(findings).ToList();
+        if (rows.Count < findings.Count)
+            blocks.Add(new Paragraph("Findings of one rule in one file, or in one type of a compiled assembly, share a row, which lists every line. The SARIF report and the web interface list each finding."));
+        blocks.Add(new Table(["Severity", "Rule", "Category", "Finding", "Affected", "Evidence", "Remediation"], rows.Select(Row).ToList()));
+    }
+
+    /// <summary>A PDF cannot break a row over pages, so a long group goes on in further rows.</summary>
+    const int RowLimit = 8;
+
+    static IEnumerable<ReportFinding[]> Grouped(List<ReportFinding> findings) => findings
+        .GroupBy(f => (f.Severity, f.RuleId, f.Category, f.Title, f.Remediation, f.Module,
+            // A compiled assembly is one file for all its code, so there the type is the place.
+            Place: f.Evidence.Any(e => e.Member is not null)
+                ? f.Type
+                : string.Join('\n', f.Evidence.Select(e => e.File).Distinct().Order(StringComparer.Ordinal))))
+        // What has no place to share stays on its own.
+        .SelectMany(g => g.Key.Place.Length == 0 ? g.Select(f => new[] { f }) : g.Chunk(RowLimit));
+
+    static string[] Row(ReportFinding[] findings)
+    {
+        var first = findings[0];
+        var evidence = findings.SelectMany(f => f.Evidence).ToList();
+        var places = findings.Length == 1
+            ? evidence.Select(Location).Distinct()
+            : evidence.Where(e => e.Member is null).GroupBy(e => (e.File, e.Confidence))
+                .Select(g =>
+                {
+                    var lines = string.Join(", ", g.Select(e => e.Line).Where(l => l > 0).Distinct().Order());
+                    return $"{g.Key.File}{(lines.Length > 0 ? ":" : "")}{lines} ({g.Key.Confidence.ToString().ToLowerInvariant()})";
+                })
+                .Concat(evidence.Where(e => e.Member is not null).Select(Location).Distinct());
+        var affected = findings.Select(f => f.Affected).Distinct()
+            .Append(string.Join(", ", findings.SelectMany(f => f.Matched.Split(", ")).Distinct()))
+            .Append(first.Module.Length > 0 && findings.Any(f => f.Affected != first.Module) ? $"in {first.Module}" : "")
+            .Where(x => x.Length > 0);
+
+        return
+        [
+            first.Severity, first.RuleId, first.Category,
+            findings.Length == 1 ? first.Title : $"{first.Title} ({findings.Length} findings)",
+            string.Join('\n', affected), string.Join('\n', places), first.Remediation,
+        ];
     }
 
     static void Dependencies(ReportModel m, List<Block> blocks)

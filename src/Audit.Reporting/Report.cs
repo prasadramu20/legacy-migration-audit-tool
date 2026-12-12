@@ -10,6 +10,9 @@ public sealed record ReportFinding(
 {
     /// <summary>The module or modules that hold what is affected. Empty outside any module.</summary>
     public string Module { get; init; } = "";
+
+    /// <summary>The type that is, or holds, what is affected. Empty outside any type.</summary>
+    public string Type { get; init; } = "";
 }
 
 public sealed record ReportRule(string Id, string Family, string Category, string Severity, string Title, string Remediation);
@@ -73,11 +76,11 @@ public static partial class Report
 
         var parents = new Dictionary<string, string>(StringComparer.Ordinal);
         foreach (var edge in edges.Where(e => e.Type == EdgeType.Contains)) parents[edge.To] = edge.From;
-        string ModuleOf(Node node)
+        string Holder(Node node, NodeType type)
         {
             var seen = new HashSet<string>(StringComparer.Ordinal);
             for (var id = node.Id; seen.Add(id); id = parents.GetValueOrDefault(id, id))
-                if (byId.TryGetValue(id, out var found) && found.Type == NodeType.Module) return found.Name;
+                if (byId.TryGetValue(id, out var found) && found.Type == type) return found.Name;
             return "";
         }
 
@@ -87,7 +90,7 @@ public static partial class Report
             var affected = byId[links[(f.Id, EdgeType.Affects)].Single()];
             return new ReportFinding(rule.Props["family"], rule.Props["category"], rule.Props["severity"], rule.Name, f.Name,
                 affected.Name, f.Props["match"], rule.Props["remediation"], f.Props["fingerprint"], f.Evidence)
-            { Module = ModuleOf(affected) };
+            { Module = Holder(affected, NodeType.Module), Type = Holder(affected, NodeType.Type) };
         });
 
         // A file compiled into several modules gives each the same finding, which is listed once.
