@@ -139,7 +139,7 @@ Some things rules look for are not uses of an API. Each adapter recognises them 
 | Construct | Meaning |
 |---|---|
 | `emptyCatch` | A catch block with nothing in it |
-| `silentCatch` | A catch block that neither throws nor calls something that looks like logging |
+| `silentCatch` | A catch block that neither throws, uses the exception nor calls something that looks like logging |
 | `staticMutableState` | A writable static field, or a read-only one holding a mutable collection |
 | `sqlConcatenation` | SQL text built by concatenation, formatting or interpolation |
 | `hardcodedSecret` | A password or key in a literal. The value is never recorded |

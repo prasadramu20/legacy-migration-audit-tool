@@ -1,7 +1,7 @@
 # Checked 2026-12-11:
 # https://learn.microsoft.com/aspnet/core/migration/fx-to-core/areas/http-context
 id: NET-WEB-002
-version: 1
+version: 2
 family: blocker
 title: System.Web is not available on modern .NET
 category: web
@@ -18,6 +18,9 @@ match:
   except:
     - System.Web.UI.*
     - System.Web.Services.*
+    # Still in modern .NET.
+    - System.Web.HttpUtility
+    - System.Web.HttpUtility.*
 severity: blocker
 effort: L
 remediation: Move to the ASP.NET Core equivalents, such as HttpContext through IHttpContextAccessor and middleware for modules and handlers.

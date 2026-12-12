@@ -46,7 +46,7 @@ public class RunTests
         // Analyzed with no match is a different thing, and is reported.
         Assert.Equal(0, await Commands.Build().Parse(["analyze", "--db", db]).InvokeAsync());
         Assert.Equal(0, await Commands.Build().Parse(report).InvokeAsync());
-        Assert.Contains("No finding from the 21 rules checked", File.ReadAllText(Path.Combine(work.Root, "out", "report.md")));
+        Assert.Contains("No finding from the 22 rules checked", File.ReadAllText(Path.Combine(work.Root, "out", "report.md")));
     }
 
     [Fact]

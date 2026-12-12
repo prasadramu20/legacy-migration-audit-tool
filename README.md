@@ -58,7 +58,7 @@ Open the address it prints, with its `?key=` part, and choose **New audit**. It 
 ## What is reported
 
 - Inventory: modules, target frameworks, packages, data stores, endpoints.
-- Migration blockers (21 rules), such as Web Forms, Remoting, `BinaryFormatter` and AppDomains.
+- Migration blockers (22 rules), such as Web Forms, Remoting, `BinaryFormatter` and AppDomains.
 - Module dependencies, cycles and a wave plan with relative effort and risk bands.
 - What could not be analysed.
 

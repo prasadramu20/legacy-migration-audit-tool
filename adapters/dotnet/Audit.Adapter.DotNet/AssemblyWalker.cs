@@ -46,7 +46,8 @@ sealed class AssemblyWalker(
                 foreach (var field in type.Fields.Where(f => !IsGenerated(f.Name)))
                 {
                     if (type.IsEnum) continue;
-                    if (field is { IsStatic: true, IsLiteral: false } && (!field.IsInitOnly || IsCollection(field.FieldType)))
+                    if (field is { IsStatic: true, IsLiteral: false } && (!field.IsInitOnly || IsCollection(field.FieldType))
+                        && !IsGeneratedCode(type))
                         graph.Has(typeId, Constructs.StaticMutableState, At(name));
                     if (field.HasConstant && field.Constant is string constant && Patterns.Secret(field.Name, constant))
                         graph.Has(typeId, Constructs.HardcodedSecret, At(name));
@@ -59,6 +60,9 @@ sealed class AssemblyWalker(
             foreach (var method in type.Methods) Method(typeId, declared, method, generated || IsGenerated(method.Name));
         }
     }
+
+    static bool IsGeneratedCode(TypeDefinition type) =>
+        type.CustomAttributes.Any(a => a.AttributeType.FullName == "System.CodeDom.Compiler.GeneratedCodeAttribute");
 
     void Method(string typeId, TypeDefinition declared, MethodDefinition method, bool generated)
     {
@@ -167,7 +171,7 @@ sealed class AssemblyWalker(
 
             // An empty block only drops the exception and jumps out.
             var empty = body.All(i => i.OpCode.Code is Code.Nop or Code.Pop or Code.Leave or Code.Leave_S);
-            if (!empty && (body.Any(i => i.OpCode.Code is Code.Throw or Code.Rethrow)
+            if (!empty && (UsesException(body) || body.Any(i => i.OpCode.Code is Code.Throw or Code.Rethrow)
                 || calls.Any(c => Patterns.Logs($"{Names.Readable(Names.Key(c.DeclaringType))}.{c.Name}"))))
                 continue;
 
@@ -175,6 +179,24 @@ sealed class AssemblyWalker(
             Has(typeId, owner, initializer, empty ? Constructs.EmptyCatch : Constructs.SilentCatch, At(member, line));
         }
     }
+
+    /// <summary>
+    /// The exception arrives on the stack. A block that ignores it pops it, or stores it in a local that
+    /// is never loaded. Anything else reads it.
+    /// </summary>
+    static bool UsesException(List<Instruction> handler)
+    {
+        var first = handler.FirstOrDefault(i => i.OpCode.Code != Code.Nop);
+        if (first is null || first.OpCode.Code == Code.Pop) return false;
+        if (Local(first, Code.Stloc_0, Code.Stloc_S, Code.Stloc) is not { } stored) return true;
+        return handler.Any(i => Local(i, Code.Ldloc_0, Code.Ldloc_S, Code.Ldloc) == stored
+            || i.OpCode.Code is Code.Ldloca or Code.Ldloca_S && ((VariableReference)i.Operand).Index == stored);
+    }
+
+    static int? Local(Instruction i, Code first, Code shortForm, Code longForm) =>
+        i.OpCode.Code >= first && i.OpCode.Code <= first + 3 ? i.OpCode.Code - first
+        : i.OpCode.Code == shortForm || i.OpCode.Code == longForm ? ((VariableReference)i.Operand).Index
+        : null;
 
     /// <summary>Code Access Security written as declarations, which metadata keeps apart from attributes.</summary>
     void Security(string owner, ISecurityDeclarationProvider provider, string member)

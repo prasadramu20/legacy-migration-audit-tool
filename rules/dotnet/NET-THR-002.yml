@@ -1,0 +1,15 @@
+# Checked 2026-12-12:
+# https://learn.microsoft.com/dotnet/core/compatibility/core-libraries/5.0/begininvoke-endinvoke-not-supported
+id: NET-THR-002
+version: 1
+family: blocker
+title: Asynchronous delegate calls (BeginInvoke) throw on modern .NET
+category: threading
+appliesTo: { language: dotnet, targetAtLeast: "5.0" }
+match:
+  usesApi:
+    - System.Runtime.Remoting.Messaging.AsyncResult
+    - System.Runtime.Remoting.Messaging.AsyncResult.AsyncDelegate
+severity: high
+effort: M
+remediation: Start the work with Task.Run and await it, in place of the delegate's BeginInvoke and EndInvoke.

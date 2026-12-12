@@ -22,6 +22,7 @@ public class RuleTests
         ["NET-SL-001"] = (() => G().Framework("silverlight5.0"), () => G().Framework("net50")),
         ["NET-RPC-001"] = (() => G().Uses("System.Runtime.Remoting.Channels.Tcp.TcpChannel"), () => G().Uses("System.Runtime.Serialization.DataContractSerializer")),
         ["NET-RPC-002"] = (() => G().Setting("system.runtime.remoting"), () => G().Setting("system.serviceModel/services/service")),
+        ["NET-THR-002"] = (() => G().Uses("System.Runtime.Remoting.Messaging.AsyncResult.AsyncDelegate"), () => G().Uses("System.Runtime.Remoting.Messaging.CallContext")),
         ["NET-APP-001"] = (() => G().Uses("System.AppDomain.CreateDomain"), () => G().Uses("System.AppDomain.CurrentDomain")),
         ["NET-THR-001"] = (() => G().Uses("System.Threading.Thread.Abort"), () => G().Uses("System.Threading.Thread.Sleep")),
         ["NET-INT-001"] = (() => G().Uses("System.Runtime.InteropServices.ComImportAttribute"), () => G().Uses("System.Runtime.InteropServices.GuidAttribute")),
@@ -58,6 +59,14 @@ public class RuleTests
     [Fact]
     public void A_namespace_pattern_needs_a_resolved_name() =>
         Assert.Empty(G().Unresolved(EdgeType.UsesApi, "Widget", "System.Web.Widget").Findings("NET-WEB-002"));
+
+    [Fact]
+    public void HttpUtility_is_still_there() =>
+        Assert.Empty(G().Uses("System.Web.HttpUtility.ParseQueryString").Findings("NET-WEB-002"));
+
+    [Fact]
+    public void An_asynchronous_delegate_call_is_not_remoting() =>
+        Assert.Empty(G().Uses("System.Runtime.Remoting.Messaging.AsyncResult.AsyncDelegate").Findings("NET-RPC-001"));
 
     [Fact]
     public void Several_apis_in_one_place_are_one_finding()

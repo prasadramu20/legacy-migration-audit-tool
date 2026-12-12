@@ -27,7 +27,7 @@ public static class Constructs
 {
     public const string EmptyCatch = "emptyCatch";
 
-    /// <summary>A catch block that does something, but neither logs nor throws.</summary>
+    /// <summary>A catch block that does something, but neither logs, throws nor uses the exception.</summary>
     public const string SilentCatch = "silentCatch";
 
     /// <summary>State shared by the whole process that can be written to.</summary>

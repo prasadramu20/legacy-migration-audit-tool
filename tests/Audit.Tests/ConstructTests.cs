@@ -26,8 +26,12 @@ public class ConstructTests
                 public string Query(string id) { return "SELECT Name FROM Item WHERE Id = '" + id + "'"; }
                 public string Interpolated(string id) { return $"delete from Item where Id = {id}"; }
                 public string Connect() { return "Server=a;Password=Zz9Zz9Zz9"; }
+                public void Ignore() { try { Work(); } catch (Exception e) { Work(); } }
                 void Work() { }
             }
+
+            [System.CodeDom.Compiler.GeneratedCode("tool", "1")]
+            public class Resources { static object cached; public static void Set() { cached = new object(); } }
 
             public class Fine
             {
@@ -37,6 +41,11 @@ public class ConstructTests
 
                 public void Rethrow() { try { Work(); } catch (Exception) { throw; } }
                 public void Report() { try { Work(); } catch (Exception e) { Log.Write(e); } }
+                Exception _last;
+                public void Keep() { try { Work(); } catch (Exception e) { _last = e; } }
+                public void Pass() { try { Work(); } catch (Exception e) { Handle(e); } }
+                public string Read() { try { Work(); return ""; } catch (Exception e) { return e.Message; } }
+                void Handle(Exception e) { }
                 public async Task Later() { await Task.Delay(Limit); }
                 public string Query() { return "SELECT Name FROM Item " + "WHERE Id = 1"; }
                 public string Title(string name) { return "Select a file: " + name; }
@@ -62,6 +71,7 @@ public class ConstructTests
         "hardcodedSecret Bad",
         "hardcodedSecret Bad.Connect",
         "silentCatch Bad.Hide",
+        "silentCatch Bad.Ignore",
         "sqlConcatenation Bad.Interpolated",
         "sqlConcatenation Bad.Query",
         "staticMutableState Bad",

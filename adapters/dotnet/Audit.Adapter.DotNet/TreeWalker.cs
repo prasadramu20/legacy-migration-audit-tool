@@ -104,10 +104,17 @@ sealed class TreeWalker(
     {
         foreach (var variable in node.Declaration.Variables)
             if (model.GetDeclaredSymbol(variable) is IFieldSymbol { IsStatic: true, IsConst: false } field
-                && (!field.IsReadOnly || IsCollection(field.Type)))
+                && (!field.IsReadOnly || IsCollection(field.Type))
+                && !IsGeneratedCode(node))
                 graph.Has(_owner, Constructs.StaticMutableState, At(variable.Identifier.GetLocation()));
         base.VisitFieldDeclaration(node);
     }
+
+    // What a generator writes, such as a resource cache, is not the application's state. It is read from
+    // the declaration that holds the field, so the hand-written part of a partial class still counts.
+    static bool IsGeneratedCode(SyntaxNode node) => node.Ancestors().OfType<TypeDeclarationSyntax>()
+        .SelectMany(t => t.AttributeLists).SelectMany(l => l.Attributes)
+        .Any(a => a.Name.ToString().Split('.', ':')[^1] is "GeneratedCode" or "GeneratedCodeAttribute");
 
     // Collections that stay writable behind a readonly field. Immutable and concurrent ones are left out.
     static bool IsCollection(ITypeSymbol type) =>
@@ -117,11 +124,16 @@ sealed class TreeWalker(
     {
         if (node.Block.Statements.Count == 0)
             graph.Has(_owner, Constructs.EmptyCatch, At(node.CatchKeyword.GetLocation()));
-        else if (!node.Block.DescendantNodes().Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax
+        else if (!UsesException(node) && !node.Block.DescendantNodes().Any(n => n is ThrowStatementSyntax or ThrowExpressionSyntax
             || n is InvocationExpressionSyntax call && Patterns.Logs(call.Expression.ToString())))
             graph.Has(_owner, Constructs.SilentCatch, At(node.CatchKeyword.GetLocation()));
         base.VisitCatchClause(node);
     }
+
+    // A block that stores, passes on or reads what it caught has not dropped it.
+    static bool UsesException(CatchClauseSyntax node) =>
+        node.Declaration?.Identifier.ValueText is { Length: > 0 } name
+        && node.Block.DescendantNodes().OfType<IdentifierNameSyntax>().Any(i => i.Identifier.ValueText == name);
 
     public override void VisitBinaryExpression(BinaryExpressionSyntax node)
     {
