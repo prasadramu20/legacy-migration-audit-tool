@@ -70,6 +70,7 @@ public static partial class Report
             .Select(g => new[] { g.Key, Text(g.Count()), Text(nfr.Count(f => f.Category == g.Key)) }).ToList()));
         blocks.Add(new Heading(3, $"NFR readiness indicators ({nfr.Count})"));
         Findings(m, blocks, nfr);
+        if (m.NotAssessed.Count == 0) return;
         blocks.Add(new Heading(3, "Not assessed"));
         blocks.Add(new Bullets(m.NotAssessed));
     }

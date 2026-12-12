@@ -182,7 +182,7 @@ const SECTIONS: Section[] = [
       <p>NFR means non-functional requirements: how well a system behaves, rather than what it does. NFR rules look for warning signs of poor <b>scalability</b>, <b>observability</b> and <b>security</b>. They come in an add-on pack; without one, NFR readiness is shown as not assessed.</p>
       <ul>
         <li>They are signs to look into, not proof. There is deliberately no pass or fail score.</li>
-        <li>Availability, performance and maintainability have no rules yet.</li>
+        <li>A category that no installed pack has rules for is listed as not assessed, under <Go to="coverage">Audit coverage</Go>.</li>
         <li>A password found in code is reported by place only. Its value is never recorded.</li>
       </ul>
     </>,
