@@ -45,6 +45,7 @@ public static partial class Report
         NfrReadiness(m, blocks, nfr);
 
         Dependencies(m, blocks);
+        blocks.AddRange(m.Added);
         Waves(m, blocks);
         AuditCoverage(m, blocks);
         return blocks;

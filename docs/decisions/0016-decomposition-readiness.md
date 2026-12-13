@@ -1,6 +1,6 @@
 # 0016: Decomposition readiness: the evidence in the core, the service report in a pack
 
-Date: 2026-12-13. Status: accepted. The work is planned in [plan-decomposition.md](../plan-decomposition.md).
+Date: 2026-12-13. Status: accepted; where table usage is supplied is changed by [0017](0017-table-usage-in-a-pack.md). The work is planned in [plan-decomposition.md](../plan-decomposition.md).
 
 ## Context
 

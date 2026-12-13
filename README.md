@@ -149,7 +149,7 @@ The built-in rules in [rules/dotnet](rules/dotnet) are examples. The match kinds
 
 ## Add-on packs
 
-A pack adds rules or report formats. Put its folder under `addons/` beside the program, or set `LEGACYAUDIT_ADDONS` to the folder that holds it. A pack can contain DLLs, which run with your rights, so install only packs you trust.
+A pack adds rules, report formats, report sections, or code that the .NET adapter runs while it reads the estate. Put its folder under `addons/` beside the program, or set `LEGACYAUDIT_ADDONS` to the folder that holds it. A pack can contain DLLs, which run with your rights, so install only packs you trust.
 
 NFR readiness rules and HTML, PDF and Word reports are not part of this repository. Without NFR rules the report says NFR readiness was not assessed.
 

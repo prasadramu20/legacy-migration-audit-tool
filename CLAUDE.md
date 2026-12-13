@@ -71,7 +71,8 @@ Details and rejected alternatives are in `docs/decisions/`. Add a new record whe
 | [0013](docs/decisions/0013-run-audits-from-ui.md) | Audits can be started from the web UI, with a key printed by `ui` |
 | [0014](docs/decisions/0014-module-identity-and-libraries.md) | Projects sharing an assembly name stay separate; third-party DLLs are listed, not audited |
 | [0015](docs/decisions/0015-core-and-add-on-packs.md) | Open core; NFR rules and HTML, PDF and Word reports are a private add-on pack |
-| [0016](docs/decisions/0016-decomposition-readiness.md) | Decomposition readiness: table usage and seams in the core, the service report in a pack ([plan](docs/plan-decomposition.md), not started) |
+| [0016](docs/decisions/0016-decomposition-readiness.md) | Decomposition readiness: table usage and seams in the core, the service report in a pack ([plan](docs/plan-decomposition.md)); partly changed by 0017 |
+| [0017](docs/decisions/0017-table-usage-in-a-pack.md) | Table usage is an add-on pack, plugged into the .NET adapter and the report |
 
 ## Roadmap
 
@@ -85,7 +86,7 @@ Estimates assume 40 hours a week. They are rough; revisit them after v0.1.
 - **Later:** Neo4j store, VB.NET source, database analysis, cross-application view and more (see architecture, section 18).
 - **Not planned for now:** single sign-on, role-based access, multi-tenancy, hosted service.
 
-The v0.1 milestone plan is in [docs/plan-v0.1.md](docs/plan-v0.1.md). M0 (spike results in `docs/spikes/`), M1 (thin end to end), M2 (binaries and config), M3 (rules) and M4 (analysis and reports) and M5 (finish) are done, which completes the v0.1 plan. The v0.2 web interface ([0012](docs/decisions/0012-ui-in-v0.2.md)) is implemented. The roadmap items above include what now ships in the private add-on pack ([0015](docs/decisions/0015-core-and-add-on-packs.md)), expected beside this repository as `../legacy-migration-audit-pack`; run its tests after changing the report model, the analyzers or the shared test helpers.
+The v0.1 milestone plan is in [docs/plan-v0.1.md](docs/plan-v0.1.md). M0 (spike results in `docs/spikes/`), M1 (thin end to end), M2 (binaries and config), M3 (rules) and M4 (analysis and reports) and M5 (finish) are done, which completes the v0.1 plan. The v0.2 web interface ([0012](docs/decisions/0012-ui-in-v0.2.md)) is implemented. The roadmap items above include what now ships in the private add-on pack ([0015](docs/decisions/0015-core-and-add-on-packs.md)), expected beside this repository as `../legacy-migration-audit-pack`; run its tests after changing the report model, the analyzers or the shared test helpers. The tables pack (`../legacy-migration-audit-tables-pack`, [0017](docs/decisions/0017-table-usage-in-a-pack.md)) also depends on the adapter's extension interface.
 
 ## Assumptions
 

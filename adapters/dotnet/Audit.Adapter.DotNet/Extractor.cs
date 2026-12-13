@@ -14,7 +14,8 @@ public static class Extractor
         return Libraries.ThirdParty(name, file, config, keys) is not null;
     }
 
-    public static (AdapterOutput Output, int FailedUnits) Extract(string root, string? configFile = null)
+    public static (AdapterOutput Output, int FailedUnits) Extract(
+        string root, string? configFile = null, IReadOnlyList<IDotNetExtension>? extensions = null)
     {
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (!Directory.Exists(root)) throw new DirectoryNotFoundException($"Scan root not found: {root}");
@@ -23,8 +24,12 @@ public static class Extractor
         var graph = new GraphBuilder();
         var diagnostics = new List<Diagnostic>();
 
-        var (projects, keys, failedProjects) = SourceExtractor.Extract(root, config, graph, diagnostics);
-        var (assemblies, failedAssemblies, read) = BinaryExtractor.Extract(root, config, projects, keys, graph, diagnostics);
+        var extending = new Extending(extensions ?? [], diagnostics);
+
+        var (projects, keys, failedProjects) = SourceExtractor.Extract(root, config, graph, diagnostics, extending);
+        var (assemblies, failedAssemblies, read) = BinaryExtractor.Extract(root, config, projects, keys, graph, diagnostics, extending);
+        var estate = new EstateContext(root, config, graph, diagnostics);
+        extending.Run(".", e => e.Complete(estate));
         var failedFiles = ConfigExtractor.Extract(root, config, projects, keys, graph, diagnostics);
         Libraries.FromProjects(root, projects, keys, read, graph);
 
