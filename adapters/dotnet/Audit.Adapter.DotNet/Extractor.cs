@@ -28,6 +28,8 @@ public static class Extractor
 
         var (projects, keys, failedProjects) = SourceExtractor.Extract(root, config, graph, diagnostics, extending);
         var (assemblies, failedAssemblies, read) = BinaryExtractor.Extract(root, config, projects, keys, graph, diagnostics, extending);
+        var estate = new EstateContext(root, config, graph, diagnostics);
+        extending.Run(".", e => e.Complete(estate));
         var failedFiles = ConfigExtractor.Extract(root, config, projects, keys, graph, diagnostics);
         Libraries.FromProjects(root, projects, keys, read, graph);
 

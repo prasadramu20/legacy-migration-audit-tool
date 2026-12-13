@@ -79,6 +79,35 @@ public class ExtensionTests
         Assert.Single(Marked(output));
     }
 
+    sealed class Counting : IDotNetExtension
+    {
+        int _files;
+
+        public void Source(SyntaxTree tree, SemanticModel model, ISourceContext context) => _files++;
+        public void Method(MethodDefinition method, IMethodContext context) { }
+
+        public void Complete(IEstateContext context)
+        {
+            foreach (var (_, file) in context.Files("*.map"))
+                context.Warn(file, $"seen after {_files} source files");
+        }
+    }
+
+    [Fact]
+    public void An_extension_is_told_when_all_is_read_and_given_the_files_of_the_estate()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", Source);
+        File.WriteAllText(Path.Combine(estate.Root, "Shop", "model.map"), "x");
+        Directory.CreateDirectory(Path.Combine(estate.Root, "Shop", "obj"));
+        File.WriteAllText(Path.Combine(estate.Root, "Shop", "obj", "copy.map"), "x");
+
+        var (output, _) = Extractor.Extract(estate.Root, extensions: [new Counting()]);
+
+        var seen = Assert.Single(output.Diagnostics, d => d.Message.StartsWith("seen after", StringComparison.Ordinal));
+        Assert.Equal("Shop/model.map", seen.Unit);
+        Assert.NotEqual("seen after 0 source files", seen.Message);
+    }
+
     [Fact]
     public async Task A_section_is_written_into_the_report_and_without_one_table_usage_is_not_assessed()
     {

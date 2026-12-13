@@ -9,7 +9,8 @@ namespace Audit.Adapter.DotNet;
 
 /// <summary>
 /// Code an add-on pack runs while the adapter reads the estate, to record what the core does not. One instance
-/// serves one scan: it sees every source file first, and then every compiled method.
+/// serves one scan: it sees every source file first, then every compiled method,
+/// and is then told that all of it has been read.
 /// </summary>
 public interface IDotNetExtension
 {
@@ -17,6 +18,22 @@ public interface IDotNetExtension
 
     /// <summary>Called for each method with a body, including the ones the compiler wrote for lambdas and async.</summary>
     void Method(MethodDefinition method, IMethodContext context);
+
+    /// <summary>Called once, after all code has been read: for what can only be told from the whole estate.</summary>
+    void Complete(IEstateContext context) { }
+}
+
+public interface IEstateContext
+{
+    IExtensionGraph Graph { get; }
+
+    /// <summary>
+    /// The files matching a pattern that the audit does not leave out, each with the path evidence names it by.
+    /// </summary>
+    IEnumerable<(string FullPath, string File)> Files(string pattern);
+
+    /// <summary>Reports something that could not be read.</summary>
+    void Warn(string file, string message);
 }
 
 /// <summary>What an extension may add to the graph.</summary>
@@ -83,6 +100,17 @@ public static class Extensions
 
         return found;
     }
+}
+
+sealed class EstateContext(string root, AuditConfig config, IExtensionGraph graph, List<Diagnostic> diagnostics) : IEstateContext
+{
+    public IExtensionGraph Graph => graph;
+
+    public IEnumerable<(string FullPath, string File)> Files(string pattern) =>
+        Discovery.Files(root, pattern).Select(p => (FullPath: p, File: Discovery.Relative(root, p)))
+            .Where(f => !config.Excludes(f.File)).OrderBy(f => f.File, StringComparer.OrdinalIgnoreCase);
+
+    public void Warn(string file, string message) => diagnostics.Add(new Diagnostic("warning", file, message));
 }
 
 /// <summary>The extensions of one scan. One that fails is reported and does not stop the audit.</summary>
