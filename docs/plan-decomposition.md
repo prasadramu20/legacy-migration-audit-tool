@@ -1,0 +1,48 @@
+# Decomposition readiness plan
+
+Saved 2026-12-13. **Not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
+
+## Done means
+
+An audit of a sample monolith shows which modules share which tables, lists what could not be determined, and suggests candidate seams, each with its evidence. The per-service report pack turns that into one section for each candidate part.
+
+## Milestones
+
+| Milestone | Days | Work | Done when |
+|---|---|---|---|
+| D0: Spikes and sample | 3 | A small sample with shared tables, written for this project. The spikes below | Each spike has a written result |
+| D1: Tables from SQL | 5 | `Table` node, `READS` and `WRITES`, table names from SQL text in source and binaries, stored procedure calls | Each way of writing SQL in the sample is found, or listed as unknown |
+| D2: Tables from mappings | 4 | Entity Framework and LINQ to SQL attributes and conventions, `.edmx` files, typed DataSets | Mapped entities resolve to tables. A name taken from a convention is marked `inferred` |
+| D3: Show data sharing | 3 | Tables and shared tables in the report model, Markdown, SARIF where it applies and the web interface | A reader can see which modules share a table, and where the evidence is |
+| D4: Seams | 6 | References between own types, Louvain groups, betweenness, both in the report model | The same input gives the same seams. A synthetic graph of 1 million lines finishes in acceptable time |
+| D5: Service report pack | 4 | Private repository. One section per candidate part: what moves, what it still calls, shared tables, what to untangle first | The sample produces the report, and it states its limits |
+
+Total: 25 working days. D1 to D3 are worth releasing without the rest.
+
+## Spikes in D0
+
+| Spike | Question | If it fails |
+|---|---|---|
+| Reading SQL | Can table names be read reliably from whole and partial SQL, including SQL Server and Oracle? Compare Microsoft's ScriptDom parser with a small tokenizer | Report only whole statements, and count the rest as unknown |
+| SQL in binaries | How much SQL is still readable as string literals in IL, also when joined together? | Table usage needs source, and the report says so |
+| Seam quality | Do Louvain groups on a public legacy application make sense to a reader? | Show coupling and shared tables only, without suggested groups |
+
+## What is reported as unknown
+
+- SQL whose table name is built at run time.
+- What a stored procedure, view or trigger does inside the database. The call is recorded by name.
+- Whether an ORM use reads or writes, where the code does not show it.
+- Tables used by code that could not be read.
+
+## Not in this plan
+
+- Reading database schemas or stored procedure source.
+- NHibernate and other mappers. Add them when a real estate needs one.
+- Business domains, team structure, load and change frequency. Change frequency could later come from Git history.
+- Changing or splitting any code ([0001](decisions/0001-audit-only.md)).
+
+## Open questions
+
+- Does this come before the Java adapter (roadmap v0.3), and which release number does it take?
+- Louvain: a library or our own code?
+- Should seams group types, or only whole modules in a first version?
