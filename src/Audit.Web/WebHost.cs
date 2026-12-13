@@ -175,7 +175,7 @@ public sealed record ReportDto(
         [.. m.Dependencies.Select(d => new DependencyDto(d.From, d.To))],
         m.Assessments, m.Scoring, m.CoverageNotes, m.DataStores, m.Endpoints, m.Packages, m.Libraries, m.Findings, m.NotAssessed, m.Diagnostics,
         [.. m.Added.Select(BlockDto.From)],
-        [.. Report.Seams(m).Select(BlockDto.From)]);
+        [.. Report.Seams(m).Concat(m.BesideDependencies).Select(BlockDto.From)]);
 }
 
 /// <summary>A piece of an added section. The page draws it without knowing what the section is about.</summary>

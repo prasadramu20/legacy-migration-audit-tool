@@ -46,6 +46,7 @@ public static partial class Report
 
         Dependencies(m, blocks);
         blocks.AddRange(Seams(m));
+        blocks.AddRange(m.BesideDependencies);
         blocks.AddRange(m.Added);
         Waves(m, blocks);
         AuditCoverage(m, blocks);
