@@ -52,14 +52,14 @@ public static class Commands
         return new RootCommand("Read-only audit of a legacy application estate.")
         {
             Make("scan", "Extract the graph from source, binaries and configuration.",
-                async (r, ct) => (await ScanAsync(r.GetValue(root)!, r.GetValue(db)!, r.GetValue(config), ct)).Code, root, db, config),
+                async (r, ct) => (await ScanAsync(r.GetValue(root)!, r.GetValue(db)!, r.GetValue(config), addons, ct)).Code, root, db, config),
             Make("analyze", "Match rules against a scan, then plan waves and score modules.",
                 (r, ct) => AnalyzeAsync(r.GetValue(db)!, r.GetValue(scan), r.GetValue(config), addons, ct), db, scan, config),
             Make("report", "Write the report for a scan.",
                 (r, ct) => ReportAsync(r.GetValue(db)!, r.GetValue(scan), r.GetValue(format)!, r.GetValue(outDir)!, addons, ct), db, scan, format, outDir),
             Make("run", "Scan, analyze and report.", async (r, ct) =>
             {
-                var (code, id) = await ScanAsync(r.GetValue(root)!, r.GetValue(db)!, r.GetValue(config), ct);
+                var (code, id) = await ScanAsync(r.GetValue(root)!, r.GetValue(db)!, r.GetValue(config), addons, ct);
                 if (code == Failed) return Failed;
                 if (await AnalyzeAsync(r.GetValue(db)!, id, r.GetValue(config), addons, ct) != Ok) return Failed;
                 if (await ReportAsync(r.GetValue(db)!, id, "all", r.GetValue(outDir)!, addons, ct) != Ok) return Failed;
@@ -68,7 +68,7 @@ public static class Commands
             Make("ui", "Open the web interface, to run audits and read them. It is served to this machine only.", async (r, ct) =>
             {
                 var path = r.GetValue(db)!;
-                await WebHost.RunAsync(path, r.GetValue(port), (folder, stop) => AuditAsync(folder, path, addons, stop), addons.Formats, ct);
+                await WebHost.RunAsync(path, r.GetValue(port), (folder, stop) => AuditAsync(folder, path, addons, stop), addons.Formats, ct, addons.Sections);
                 return Ok;
             }, db, port),
         };
@@ -77,12 +77,13 @@ public static class Commands
     /// <summary>Scan and analyze, as the web interface asks for them. It reads the report from the database.</summary>
     static async Task<AuditResult> AuditAsync(string folder, string db, Addons addons, CancellationToken ct)
     {
-        var (code, id) = await ScanAsync(new DirectoryInfo(folder), db, null, ct);
+        var (code, id) = await ScanAsync(new DirectoryInfo(folder), db, null, addons, ct);
         await AnalyzeAsync(db, id, null, addons, ct);
         return new AuditResult(id!, code == Partial);
     }
 
-    static async Task<(int Code, string? Scan)> ScanAsync(DirectoryInfo root, string db, FileInfo? config, CancellationToken ct)
+    static async Task<(int Code, string? Scan)> ScanAsync(
+        DirectoryInfo root, string db, FileInfo? config, Addons addons, CancellationToken ct)
     {
         if (!root.Exists) throw new DirectoryNotFoundException($"Folder not found: {root.FullName}");
 
@@ -100,6 +101,12 @@ public static class Commands
             {
                 start.ArgumentList.Add("--config");
                 start.ArgumentList.Add(config.FullName);
+            }
+
+            if (addons.Folder is not null)
+            {
+                start.ArgumentList.Add("--addons");
+                start.ArgumentList.Add(addons.Folder);
             }
 
             using var adapter = Process.Start(start) ?? throw new InvalidOperationException("The .NET adapter did not start.");
@@ -156,7 +163,7 @@ public static class Commands
     {
         var (store, scan) = await OpenAsync(db, id, ct);
         await using var _ = store;
-        var model = await Report.BuildAsync(store, scan, ct);
+        var model = await Report.BuildAsync(store, scan, ct, addons.Sections);
 
         Directory.CreateDirectory(outDir);
         foreach (var writer in addons.Formats.Where(f => format == "all" || f.Id == format))

@@ -50,7 +50,11 @@ public sealed record ReportModel(
     IReadOnlyList<ReportLibrary> Libraries,
     IReadOnlyList<ReportFinding> Findings,
     IReadOnlyList<string> NotAssessed,
-    IReadOnlyList<Diagnostic> Diagnostics);
+    IReadOnlyList<Diagnostic> Diagnostics)
+{
+    /// <summary>Sections an add-on wrote, or that say what needs one.</summary>
+    public IReadOnlyList<Report.Block> Added { get; init; } = [];
+}
 
 /// <summary>Reads a scan into the model, and writes it as Markdown or SARIF.</summary>
 public static partial class Report
@@ -59,7 +63,7 @@ public static partial class Report
     static readonly string[] NfrCategories = ["scalability", "observability", "security", "availability", "performance", "maintainability"];
 
     public static async Task<ReportModel> BuildAsync(
-        IGraphStore store, Scan scan, CancellationToken ct = default)
+        IGraphStore store, Scan scan, CancellationToken ct = default, IReadOnlyList<IReportSection>? sections = null)
     {
         var nodes = await store.GetNodesAsync(scan.Id, ct: ct).ToListAsync(ct);
 
@@ -159,7 +163,10 @@ public static partial class Report
         return new ReportModel(scan, rulePacks, rules, modules, Of(NodeType.Type).Count(), Of(NodeType.Method).Count(),
             dependencies, assessed, estate.Props["scoring"],
             estate.Props["notes"].Split('\n', StringSplitOptions.RemoveEmptyEntries),
-            dataStores, endpoints, packages, libraries, findings, notAssessed, await store.GetDiagnosticsAsync(scan.Id, ct));
+            dataStores, endpoints, packages, libraries, findings, notAssessed, await store.GetDiagnosticsAsync(scan.Id, ct))
+        {
+            Added = Added(sections ?? [], nodes, edges),
+        };
     }
 
     static int SeverityRank(string severity) => Array.IndexOf(["Blocker", "High", "Medium", "Low"], severity);

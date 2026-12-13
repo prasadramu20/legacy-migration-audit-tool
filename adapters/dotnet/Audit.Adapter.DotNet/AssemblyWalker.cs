@@ -7,8 +7,13 @@ namespace Audit.Adapter.DotNet;
 
 /// <summary>Walks one assembly into the same nodes and edges the source path produces.</summary>
 sealed partial class AssemblyWalker(
-    GraphBuilder graph, ModuleDefinition module, (string Key, string Name) self, string file, IReadOnlyDictionary<string, string> modules)
+    GraphBuilder graph, ModuleDefinition module, (string Key, string Name) self, string file, IReadOnlyDictionary<string, string> modules, Extending extending)
 {
+    sealed record MethodContext(IExtensionGraph Graph, string Owner, string Type, Func<Instruction, Evidence> Where) : IMethodContext
+    {
+        public Evidence At(Instruction instruction) => Where(instruction);
+    }
+
     /// <summary>Types that say nothing about migration. The source path leaves them out too.</summary>
     static readonly HashSet<string> Basic = new(StringComparer.Ordinal)
     {
@@ -115,6 +120,11 @@ sealed partial class AssemblyWalker(
         }
 
         Catches(typeId, owner, initializer, method, member, lines);
+        if (extending.Any)
+        {
+            var context = new MethodContext(graph, owner, typeId, i => At(member, lines.GetValueOrDefault(i)));
+            extending.Run(file, e => e.Method(method, context));
+        }
 
         // A local has no line of its own, so it counts only where no instruction showed the type.
         foreach (var name in method.Body.Variables.SelectMany(v => ExternalTypes(v.VariableType)))

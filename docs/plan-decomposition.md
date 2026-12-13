@@ -1,6 +1,6 @@
 # Decomposition readiness plan
 
-Saved 2026-12-13. **Not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
+Saved 2026-12-13. The decisions are [0016](decisions/0016-decomposition-readiness.md) and [0017](decisions/0017-table-usage-in-a-pack.md): **table usage (D1 to D3) and the service report (D5) are built in an add-on pack**; seams (D4) are built here. The core's extension points for that pack are in place. Estimates assume 40 hours a week and are rough.
 
 ## Done means
 
@@ -18,6 +18,8 @@ An audit of a sample monolith shows which modules share which tables, lists what
 | D5: Service report pack | 4 | Private repository. One section per candidate part: what moves, what it still calls, shared tables, what to untangle first | The sample produces the report, and it states its limits |
 
 Total: 25 working days. D1 to D3 are worth releasing without the rest.
+
+Since [0017](decisions/0017-table-usage-in-a-pack.md), progress on the pack's milestones is tracked with the pack.
 
 ## Spikes in D0
 

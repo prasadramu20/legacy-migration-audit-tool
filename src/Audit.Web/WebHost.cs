@@ -22,10 +22,11 @@ namespace Audit.Web;
 public static class WebHost
 {
     public static async Task RunAsync(
-        string db, int port, AuditRunner audit, IReadOnlyList<IReportFormat> formats, CancellationToken ct = default)
+        string db, int port, AuditRunner audit, IReadOnlyList<IReportFormat> formats, CancellationToken ct = default,
+        IReadOnlyList<IReportSection>? sections = null)
     {
         var key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(16));
-        await using var app = Build(db, port, audit: audit, key: key, formats: formats);
+        await using var app = Build(db, port, audit: audit, key: key, formats: formats, sections: sections);
         await app.StartAsync(ct);
         Console.WriteLine($"Web interface: {app.Urls.First()}/?key={key}  (Ctrl+C to stop)");
         Console.WriteLine("The key lets the page run audits. Do not share the address.");
@@ -35,7 +36,7 @@ public static class WebHost
     /// <param name="port">0 takes any free port.</param>
     /// <param name="audit">Without it, and a key, audits cannot be started.</param>
     public static WebApplication Build(string db, int port, string? webRoot = null, AuditRunner? audit = null, string key = "",
-        IReadOnlyList<IReportFormat>? formats = null)
+        IReadOnlyList<IReportFormat>? formats = null, IReadOnlyList<IReportSection>? sections = null)
     {
         webRoot ??= Path.Combine(AppContext.BaseDirectory, "wwwroot");
 
@@ -65,7 +66,7 @@ public static class WebHost
             }
         });
 
-        MapApi(app, db, formats ?? ReportFormat.BuiltIn);
+        MapApi(app, db, formats ?? ReportFormat.BuiltIn, sections ?? []);
         Audits.Map(app, key.Length > 0 ? audit : null, key);
 
         if (File.Exists(Path.Combine(webRoot, "index.html")))
@@ -90,7 +91,8 @@ public static class WebHost
         (request.Headers.Origin.ToString() is "" ||
          Uri.TryCreate(request.Headers.Origin, UriKind.Absolute, out var origin) && origin.IsLoopback);
 
-    static void MapApi(WebApplication app, string db, IReadOnlyList<IReportFormat> formats)
+    static void MapApi(
+        WebApplication app, string db, IReadOnlyList<IReportFormat> formats, IReadOnlyList<IReportSection> sections)
     {
         app.MapGet("/api/formats", () => formats.Select(f => new FormatDto(f.Id, f.Name, f.Use, f.Preview)));
 
@@ -102,10 +104,10 @@ public static class WebHost
         });
 
         app.MapGet("/api/scans/{id}", (string id, CancellationToken ct) =>
-            WithReportAsync(db, id, model => Results.Ok(ReportDto.From(model)), ct));
+            WithReportAsync(db, id, sections, model => Results.Ok(ReportDto.From(model)), ct));
 
         app.MapGet("/api/scans/{id}/report.{format}", (string id, string format, bool? inline, CancellationToken ct) =>
-            WithReportAsync(db, id, model =>
+            WithReportAsync(db, id, sections, model =>
             {
                 if (formats.FirstOrDefault(f => f.Id == format) is not { } writer) return Results.NotFound();
                 var content = writer.Write(model);
@@ -119,13 +121,14 @@ public static class WebHost
         app.Map("/api/{**rest}", () => Results.NotFound());
     }
 
-    static async Task<IResult> WithReportAsync(string db, string id, Func<ReportModel, IResult> result, CancellationToken ct)
+    static async Task<IResult> WithReportAsync(
+        string db, string id, IReadOnlyList<IReportSection> sections, Func<ReportModel, IResult> result, CancellationToken ct)
     {
         await using var store = await SqliteGraphStore.OpenAsync(db, ct);
         if (await store.GetScanAsync(new ScanId(id), ct) is not { } scan) return Results.NotFound();
         try
         {
-            return result(await Report.BuildAsync(store, scan, ct));
+            return result(await Report.BuildAsync(store, scan, ct, sections));
         }
         catch (InvalidDataException e)
         {
@@ -162,11 +165,28 @@ public sealed record ReportDto(
     IReadOnlyList<ReportLibrary> Libraries,
     IReadOnlyList<ReportFinding> Findings,
     IReadOnlyList<string> NotAssessed,
-    IReadOnlyList<Audit.Schema.Diagnostic> Diagnostics)
+    IReadOnlyList<Audit.Schema.Diagnostic> Diagnostics,
+    IReadOnlyList<BlockDto> Added)
 {
     public static ReportDto From(ReportModel m) => new(
         new ScanDto(m.Scan.Id.Value, m.Scan.Info.Root, m.Scan.Info.StartedUtc, m.Scan.Info.ToolVersion),
         m.RulePacks, m.Rules, m.Modules, m.TypeCount, m.MethodCount,
         [.. m.Dependencies.Select(d => new DependencyDto(d.From, d.To))],
-        m.Assessments, m.Scoring, m.CoverageNotes, m.DataStores, m.Endpoints, m.Packages, m.Libraries, m.Findings, m.NotAssessed, m.Diagnostics);
+        m.Assessments, m.Scoring, m.CoverageNotes, m.DataStores, m.Endpoints, m.Packages, m.Libraries, m.Findings, m.NotAssessed, m.Diagnostics,
+        [.. m.Added.Select(BlockDto.From)]);
+}
+
+/// <summary>A piece of an added section. The page draws it without knowing what the section is about.</summary>
+public sealed record BlockDto(
+    string Kind, int Level, string? Text, IReadOnlyList<string>? Headers, IReadOnlyList<string[]>? Rows, IReadOnlyList<string>? Items)
+{
+    public static BlockDto From(Report.Block block) => block switch
+    {
+        Report.Heading h => new("heading", h.Level, h.Text, null, null, null),
+        Report.Paragraph p => new("paragraph", 0, p.Text, null, null, null),
+        Report.Table t => new("table", 0, null, t.Headers, t.Rows, null),
+        Report.Bullets b => new("bullets", 0, null, null, null, b.Items),
+        // A diagram is drawn only in the reports.
+        _ => new("paragraph", 0, "A diagram is shown in the exported report.", null, null, null),
+    };
 }

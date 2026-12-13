@@ -7,8 +7,25 @@ namespace Audit.Adapter.DotNet;
 
 /// <summary>Walks one file: declarations become nodes, names become CALLS, USES_API and inheritance edges.</summary>
 sealed class TreeWalker(
-    GraphBuilder graph, SemanticModel model, IReadOnlyDictionary<string, string> modules, string module, string file) : CSharpSyntaxWalker
+    GraphBuilder graph, SemanticModel model, IReadOnlyDictionary<string, string> modules, string module, string file) : CSharpSyntaxWalker, ISourceContext
 {
+    IExtensionGraph ISourceContext.Graph => graph;
+    Evidence ISourceContext.At(Location location) => At(location);
+
+    // The same choice the walk makes: methods and constructors own their code, and otherwise the type does.
+    string ISourceContext.Owner(SyntaxNode node)
+    {
+        foreach (var around in node.AncestorsAndSelf())
+        {
+            if (around is MethodDeclarationSyntax or ConstructorDeclarationSyntax && model.GetDeclaredSymbol(around) is IMethodSymbol method)
+                return MethodId(method);
+            if (around is BaseTypeDeclarationSyntax && model.GetDeclaredSymbol(around) is INamedTypeSymbol type)
+                return InternalTypeId(type);
+        }
+
+        return module;
+    }
+
     static readonly SymbolDisplayFormat Qualified = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 

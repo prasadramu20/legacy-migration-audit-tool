@@ -33,6 +33,17 @@ export interface Report {
   findings: Finding[]
   notAssessed: string[]
   diagnostics: { level: string; unit: string; message: string }[]
+  added: Block[]
+}
+
+/** A piece of a section an add-on wrote. */
+export interface Block {
+  kind: 'heading' | 'paragraph' | 'table' | 'bullets'
+  level: number
+  text: string | null
+  headers: string[] | null
+  rows: string[][] | null
+  items: string[] | null
 }
 
 export interface AuditStatus { state: 'idle' | 'running' | 'done' | 'failed'; root: string | null; scanId: string | null; partial: boolean; error: string | null }

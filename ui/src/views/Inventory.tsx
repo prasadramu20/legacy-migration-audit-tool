@@ -1,4 +1,5 @@
 import type { Report } from '../api'
+import { Added } from './Added'
 import { DataTable, Section } from './common'
 
 export function Inventory({ report }: { report: Report }) {
@@ -44,6 +45,7 @@ export function Inventory({ report }: { report: Report }) {
           { name: 'Kind', value: e => e.protocol },
         ]} />
       </Section>
+      <Added blocks={report.added} />
     </>
   )
 }

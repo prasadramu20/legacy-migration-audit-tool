@@ -1,7 +1,7 @@
 using Audit.Adapter.DotNet;
 using Audit.Schema;
 
-// Protocol: describe | discover --root <dir> | extract --root <dir> --out <file.jsonl> [--config <audit.yml>]
+// Protocol: describe | discover --root <dir> | extract --root <dir> --out <file.jsonl> [--config <audit.yml>] [--addons <dir>]
 // Exit codes: 0 complete, 2 partial (some units failed), other values failed. Logs go to stderr.
 string? Option(string name)
 {
@@ -26,7 +26,7 @@ try
             return 0;
 
         case "extract" when root is not null && Option("--out") is { } outFile:
-            var (output, failedUnits) = Extractor.Extract(root, Option("--config"));
+            var (output, failedUnits) = Extractor.Extract(root, Option("--config"), Extensions.Load(Option("--addons")));
             using (var writer = new StreamWriter(outFile)) JsonLines.Write(writer, output);
             return failedUnits > 0 ? 2 : 0;
 

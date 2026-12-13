@@ -11,7 +11,7 @@ static class SourceExtractor
 {
     /// <returns>The projects that were read, by path, and the number that could not be.</returns>
     public static (IReadOnlyDictionary<string, ProjectFile> Projects, ModuleKeys Keys, int FailedUnits) Extract(
-        string root, AuditConfig config, GraphBuilder graph, List<Diagnostic> diagnostics)
+        string root, AuditConfig config, GraphBuilder graph, List<Diagnostic> diagnostics, Extending extending)
     {
         var projects = new Dictionary<string, ProjectFile>(StringComparer.OrdinalIgnoreCase);
         var compilations = new Dictionary<string, CSharpCompilation>(StringComparer.OrdinalIgnoreCase);
@@ -95,7 +95,12 @@ static class SourceExtractor
 
                 var seen = Seen(path);
                 foreach (var tree in compilation.SyntaxTrees)
-                    new TreeWalker(graph, compilation.GetSemanticModel(tree), seen, module, Relative(tree.FilePath)).Visit(tree.GetRoot());
+                {
+                    var model = compilation.GetSemanticModel(tree);
+                    var walker = new TreeWalker(graph, model, seen, module, Relative(tree.FilePath));
+                    walker.Visit(tree.GetRoot());
+                    if (extending.Any) extending.Run(Relative(tree.FilePath), e => e.Source(tree, model, walker));
+                }
             }
             catch (Exception e) { Fail(path, e); }
         }

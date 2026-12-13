@@ -35,7 +35,7 @@ static class BinaryExtractor
     /// <returns>The number of assemblies read, the number that failed, and the names that need no further listing.</returns>
     public static (int Read, int Failed, IReadOnlySet<string> Names) Extract(
         string root, AuditConfig config, IReadOnlyDictionary<string, ProjectFile> projects, ModuleKeys keys,
-        GraphBuilder graph, List<Diagnostic> diagnostics)
+        GraphBuilder graph, List<Diagnostic> diagnostics, Extending extending)
     {
         var (selected, skipped) = Candidates(root, config);
         var modules = new Dictionary<string, (ModuleDefinition Module, string Name, string File, string Display)>(StringComparer.OrdinalIgnoreCase);
@@ -61,7 +61,7 @@ static class BinaryExtractor
 
                 if (Libraries.ThirdParty(name, file, config, keys) is { } reason)
                 {
-                    var framework = new AssemblyWalker(graph, module, (name, name), file, new Dictionary<string, string>()).TargetFramework();
+                    var framework = new AssemblyWalker(graph, module, (name, name), file, new Dictionary<string, string>(), new Extending([], diagnostics)).TargetFramework();
                     var node = Libraries.Add(graph, name, assembly.Name.Version.ToString(), $"{file} ({reason})",
                         new Evidence(file, 0, 0, Confidence.Binary), framework);
                     if (!libraries.TryGetValue(name, out var nodes)) libraries[name] = nodes = [];
@@ -131,7 +131,7 @@ static class BinaryExtractor
             {
                 try
                 {
-                    new AssemblyWalker(graph, module, (key, display), file, SeenBy(key)).Walk();
+                    new AssemblyWalker(graph, module, (key, display), file, SeenBy(key), extending).Walk();
                     graph.MarkComplete(GraphBuilder.ModuleId(key));
                     foreach (var reference in module.AssemblyReferences)
                     {

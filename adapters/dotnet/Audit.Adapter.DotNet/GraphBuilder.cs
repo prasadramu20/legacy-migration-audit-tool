@@ -3,8 +3,10 @@ using Audit.Schema;
 namespace Audit.Adapter.DotNet;
 
 /// <summary>Collects nodes and edges, adding evidence when one is seen again.</summary>
-sealed class GraphBuilder
+sealed class GraphBuilder : IExtensionGraph
 {
+    string IExtensionGraph.Node(NodeType type, string id, string name, Evidence evidence) => Node(type, id, name, evidence);
+
     readonly Dictionary<string, (NodeType Type, string Name, Dictionary<string, string> Props, HashSet<Evidence> Evidence)> _nodes = new(StringComparer.Ordinal);
     readonly Dictionary<(EdgeType Type, string From, string To), HashSet<Evidence>> _edges = [];
 
