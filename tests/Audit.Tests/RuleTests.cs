@@ -61,6 +61,18 @@ public class RuleTests
         Assert.Empty(G().Unresolved(EdgeType.UsesApi, "Widget", "System.Web.Widget").Findings("NET-WEB-002"));
 
     [Fact]
+    public void A_namespace_pattern_matches_a_name_written_in_full()
+    {
+        var finding = Assert.Single(G().Unresolved(EdgeType.UsesApi, "System.Web.Widget").Findings("NET-WEB-002"));
+
+        Assert.Equal(Confidence.Inferred, Assert.Single(finding.Evidence).Confidence);
+    }
+
+    [Fact]
+    public void An_exception_applies_to_a_name_written_in_full() =>
+        Assert.Empty(G().Unresolved(EdgeType.UsesApi, "System.Web.HttpUtility.Widget").Findings("NET-WEB-002"));
+
+    [Fact]
     public void HttpUtility_is_still_there() =>
         Assert.Empty(G().Uses("System.Web.HttpUtility.ParseQueryString").Findings("NET-WEB-002"));
 

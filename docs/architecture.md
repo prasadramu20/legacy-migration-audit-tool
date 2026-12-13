@@ -375,7 +375,7 @@ remediation: Replace with System.Text.Json or another safe serializer, and plan 
 | `absent` | Web or service modules with none of the listed `api` or `package` names |
 
 - Several kinds may be set on one rule; `absent` stands alone.
-- A name ending `.*` matches a namespace. It applies only to resolved references, because an unresolved name could belong to any imported namespace, so rules also list the common type names.
+- A name ending `.*` matches a namespace. It applies to resolved references, and to unresolved ones only where the code writes the namespace out, as designer files do. A short unresolved name could belong to any imported namespace, so rules also list the common type names.
 - `per: type` on a rule reports once for each outermost type, however many of its methods match.
 - `scope: web` limits a rule to code that runs in a web or service process: modules with an endpoint or `system.web` configuration, and what they depend on.
 - An absence is not concluded for a module that is partly analysed; the report lists it as not assessed.

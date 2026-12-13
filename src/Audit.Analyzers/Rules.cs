@@ -50,7 +50,7 @@ public sealed class AppliesTo
 
 /// <summary>
 /// What a rule looks for. Any of the lists that match raise a finding; <see cref="Absent"/> stands alone.
-/// A name ending in ".*" matches everything under it, but only where the reference was resolved.
+/// A name ending in ".*" matches everything under it, where the reference was resolved or the code writes the namespace out.
 /// </summary>
 public sealed class Match
 {
