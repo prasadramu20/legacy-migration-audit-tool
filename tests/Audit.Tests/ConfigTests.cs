@@ -5,6 +5,27 @@ namespace Audit.Tests;
 
 public class ConfigTests
 {
+    [Fact]
+    public void Security_switches_of_one_element_are_kept_together_and_keys_are_not()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", "class A { }");
+        estate.Write("Shop/Web.config", """
+            <configuration><system.web>
+              <httpCookies requireSSL="false" httpOnlyCookies="false" />
+              <machineKey validationKey="0123456789ABCDEF" validation="SHA1" />
+            </system.web></configuration>
+            """);
+
+        var nodes = Extractor.Extract(estate.Root).Output.Nodes;
+
+        var cookies = nodes.Single(n => n.Name == "system.web/httpCookies");
+        Assert.Equal("false", cookies.Props["requireSSL"]);
+        Assert.Equal("false", cookies.Props["httpOnlyCookies"]);
+        var key = nodes.Single(n => n.Name == "system.web/machineKey");
+        Assert.Equal("SHA1", key.Props["validation"]);
+        Assert.DoesNotContain(key.Props.Values, v => v.Contains("0123456789", StringComparison.Ordinal));
+    }
+
     const string Secret = "Hunter2Hunter2";
 
     const string WebConfig = $"""
