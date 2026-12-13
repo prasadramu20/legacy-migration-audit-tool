@@ -46,6 +46,7 @@ public class SeamTests
         Assert.All(seams.Groups, g => Assert.Equal(["Shop (4)"], g.Modules));
         Assert.Equal("Log", Short(Assert.Single(seams.Hubs).Name));
         Assert.False(seams.UsesTables);
+        Assert.All(seams.Groups, g => Assert.Equal(4, g.Members.Distinct().Count()));
     }
 
     [Fact]
