@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Audit.Adapter.DotNet;
 
-/// <summary>Walks one file: declarations become nodes, names become CALLS, USES_API and inheritance edges.</summary>
+/// <summary>Walks one file: declarations become nodes, names become CALLS, USES_API, REFERENCES and inheritance edges.</summary>
 sealed class TreeWalker(
     GraphBuilder graph, SemanticModel model, IReadOnlyDictionary<string, string> modules, string module, string file) : CSharpSyntaxWalker, ISourceContext
 {
@@ -31,6 +31,9 @@ sealed class TreeWalker(
 
     /// <summary>The innermost declared type or method; the module outside any type.</summary>
     string _owner = "";
+
+    /// <summary>The innermost declared type; empty outside any.</summary>
+    string _type = "";
 
     public override void VisitCompilationUnit(CompilationUnitSyntax node)
     {
@@ -86,7 +89,10 @@ sealed class TreeWalker(
                 graph.Edge(kind, id, External(Name(type), location), At(location));
         }
 
+        var outerType = _type;
+        _type = id;
         Within(id, walk);
+        _type = outerType;
     }
 
     void Method(BaseMethodDeclarationSyntax node, Action walk)
@@ -260,6 +266,7 @@ sealed class TreeWalker(
         }
 
         var location = node.GetLocation();
+        Refer(symbol, location);
         switch (symbol)
         {
             case INamedTypeSymbol type:
@@ -287,6 +294,18 @@ sealed class TreeWalker(
                 Member(property, location);
                 break;
         }
+    }
+
+    /// <summary>Which of the estate's own types a type refers to: what a part cannot be split off without.</summary>
+    void Refer(ISymbol symbol, Location location)
+    {
+        var used = symbol as INamedTypeSymbol
+            ?? (symbol is IMethodSymbol or IPropertySymbol or IFieldSymbol or IEventSymbol ? symbol.ContainingType : null);
+        if (_type.Length == 0 || used is null || used.TypeKind == TypeKind.Error) return;
+        if (used.ContainingAssembly is not ISourceAssemblySymbol && !used.Locations.Any(l => l.IsInSource)) return;
+
+        var to = InternalTypeId(used.OriginalDefinition);
+        if (to != _type && !graph.HasEdge(EdgeType.References, _type, to)) graph.Edge(EdgeType.References, _type, to, At(location));
     }
 
     // Names in type positions, attributes, and a capitalised receiver such as Registry.LocalMachine.

@@ -166,14 +166,16 @@ public sealed record ReportDto(
     IReadOnlyList<ReportFinding> Findings,
     IReadOnlyList<string> NotAssessed,
     IReadOnlyList<Audit.Schema.Diagnostic> Diagnostics,
-    IReadOnlyList<BlockDto> Added)
+    IReadOnlyList<BlockDto> Added,
+    IReadOnlyList<BlockDto> Seams)
 {
     public static ReportDto From(ReportModel m) => new(
         new ScanDto(m.Scan.Id.Value, m.Scan.Info.Root, m.Scan.Info.StartedUtc, m.Scan.Info.ToolVersion),
         m.RulePacks, m.Rules, m.Modules, m.TypeCount, m.MethodCount,
         [.. m.Dependencies.Select(d => new DependencyDto(d.From, d.To))],
         m.Assessments, m.Scoring, m.CoverageNotes, m.DataStores, m.Endpoints, m.Packages, m.Libraries, m.Findings, m.NotAssessed, m.Diagnostics,
-        [.. m.Added.Select(BlockDto.From)]);
+        [.. m.Added.Select(BlockDto.From)],
+        [.. Report.Seams(m).Select(BlockDto.From)]);
 }
 
 /// <summary>A piece of an added section. The page draws it without knowing what the section is about.</summary>

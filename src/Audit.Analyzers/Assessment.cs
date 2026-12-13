@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Audit.Schema;
 using Audit.Store;
 
@@ -133,7 +134,12 @@ public static class Assessment
         if (unmatched.Count > 0) all.Add($"Coverage packages that match no module: {string.Join(", ", unmatched)}");
 
         added.Add(new Node(NodeType.Assessment, Identity.NodeId(NodeType.Assessment, Estate), Estate,
-            new Dictionary<string, string> { ["scoring"] = options.Describe(), ["notes"] = string.Join('\n', all) }, []));
+            new Dictionary<string, string>
+            {
+                ["scoring"] = options.Describe(),
+                ["notes"] = string.Join('\n', all),
+                ["seams"] = JsonSerializer.Serialize(Seams.Find(nodes, edges)),
+            }, []));
 
         return (added, affects);
 

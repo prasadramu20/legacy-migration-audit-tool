@@ -1,6 +1,6 @@
 # Decomposition readiness plan
 
-Saved 2026-12-13. The decisions are [0016](decisions/0016-decomposition-readiness.md) and [0017](decisions/0017-table-usage-in-a-pack.md): **table usage (D1 to D3) and the service report (D5) are built in an add-on pack**; seams (D4) are built here. The core's extension points for that pack are in place. Estimates assume 40 hours a week and are rough.
+Saved 2026-12-13. The decisions are [0016](decisions/0016-decomposition-readiness.md) and [0017](decisions/0017-table-usage-in-a-pack.md): **table usage (D1 to D3) and the service report (D5) are built in an add-on pack**; seams (D4) are built here. The core's extension points for that pack are in place, and D4 is built. Estimates assume 40 hours a week and are rough.
 
 ## Done means
 
@@ -46,5 +46,5 @@ Since [0017](decisions/0017-table-usage-in-a-pack.md), progress on the pack's mi
 ## Open questions
 
 - Does this come before the Java adapter (roadmap v0.3), and which release number does it take?
-- Louvain: a library or our own code?
-- Should seams group types, or only whole modules in a first version?
+
+Settled in D4: Louvain is our own code, and seams group types. Not yet checked: whether the groups make sense to someone who knows the application.

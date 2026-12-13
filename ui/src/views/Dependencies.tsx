@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { Report } from '../api'
+import { Added } from './Added'
 import { Section } from './common'
 
 const WIDTH = 200, HEIGHT = 32, COLUMN = 280, ROW = 48, TOP = 28, LIMIT = 150
@@ -88,6 +89,8 @@ export function Dependencies({ report }: { report: Report }) {
           : <><p>The modules of a cycle must move together, or the cycle must be untangled first.</p>
               <ul>{cycles.map(c => <li key={c.join()}>{c.join(', ')}</li>)}</ul></>}
       </Section>
+
+      <Added blocks={report.seams} />
     </>
   )
 }

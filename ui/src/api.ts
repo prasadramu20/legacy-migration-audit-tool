@@ -34,6 +34,7 @@ export interface Report {
   notAssessed: string[]
   diagnostics: { level: string; unit: string; message: string }[]
   added: Block[]
+  seams: Block[]
 }
 
 /** A piece of a section an add-on wrote. */
