@@ -67,7 +67,7 @@ public static class Blockers
         var excused = match.UnlessUses is not { } unless ? new HashSet<string>(StringComparer.Ordinal) : edges
             .Where(e => e.Type is EdgeType.UsesApi or EdgeType.Inherits or EdgeType.Implements)
             .Where(e => graph.Node(e.To) is { Type: NodeType.ExternalApi } api
-                && Names(api) is var (names, unresolved) && names.Any(n => unless.Any(p => Matches(p, n, unresolved))))
+                && Names(api) is var (names, unresolved, written) && names.Any(n => unless.Any(p => Matches(p, n, unresolved && n != written))))
             .Select(e => e.From)
             .ToHashSet(StringComparer.Ordinal);
 
@@ -97,12 +97,12 @@ public static class Blockers
             var api = graph.Node(edge.To);
             if (api.Type != NodeType.ExternalApi || !InScope(edge.From) || excused.Contains(edge.From)) continue;
 
-            var (names, unresolved) = Names(api);
+            var (names, unresolved, written) = Names(api);
             foreach (var (wanted, kind) in new[] { (match.UsesApi, "usesApi"), (edge.Type == EdgeType.UsesApi ? null : match.Inherits, "inherits") })
             {
                 if (wanted is null) continue;
-                var found = names.FirstOrDefault(n => wanted.Any(p => Matches(p, n, unresolved))
-                    && match.Except?.Any(p => Matches(p, n, unresolved: false)) != true);
+                var found = names.FirstOrDefault(n => wanted.Any(p => Matches(p, n, unresolved && n != written))
+                    && match.Except?.Any(p => Matches(p, n, guessed: false)) != true);
                 if (found is null) continue;
 
                 // A name-only match is never reported with more confidence than it has.
@@ -135,7 +135,7 @@ public static class Blockers
 
         HashSet<string> ModulesUsing(List<string> apis) => references
             .Where(e => graph.Node(e.To) is { Type: NodeType.ExternalApi } api
-                && Names(api) is var (names, unresolved) && names.Any(n => apis.Any(p => Matches(p, n, unresolved))))
+                && Names(api) is var (names, unresolved, written) && names.Any(n => apis.Any(p => Matches(p, n, unresolved && n != written))))
             .Select(e => graph.Of(e.From) ?? "")
             .ToHashSet(StringComparer.Ordinal);
 
@@ -171,7 +171,7 @@ public static class Blockers
                 if (to.Type == NodeType.Package) return absent.Package.Contains(to.Name, StringComparer.OrdinalIgnoreCase);
 
                 // Here a doubtful name counts as present: better to miss than to report what is there.
-                return to.Type == NodeType.ExternalApi && Names(to).Names.Any(n => absent.Api.Any(p => Matches(p, n, unresolved: false)));
+                return to.Type == NodeType.ExternalApi && Names(to).Names.Any(n => absent.Api.Any(p => Matches(p, n, guessed: false)));
             });
             if (present) continue;
 
@@ -183,15 +183,17 @@ public static class Blockers
         return skipped;
     }
 
-    static (string[] Names, bool Unresolved) Names(Node api) =>
+    /// <returns>The names a reference may stand for, and for an unresolved one the name as the code writes it.</returns>
+    static (string[] Names, bool Unresolved, string? Written) Names(Node api) =>
         api.Props.GetValueOrDefault(Props.Unresolved) == "true"
-            ? (api.Props.GetValueOrDefault(Props.Candidates, "").Split(';'), true)
-            : ([api.Props.GetValueOrDefault(Props.QualifiedName, api.Name)], false);
+            ? (api.Props.GetValueOrDefault(Props.Candidates, "").Split(';'), true, api.Name)
+            : ([api.Props.GetValueOrDefault(Props.QualifiedName, api.Name)], false, null);
 
-    // An unresolved name could belong to any namespace the file imports, so a prefix proves nothing.
-    static bool Matches(string pattern, string name, bool unresolved) =>
+    // A name guessed from a using directive could belong to any namespace the file imports, so a prefix
+    // proves nothing. A namespace that the code itself writes out is not a guess.
+    static bool Matches(string pattern, string name, bool guessed) =>
         pattern.EndsWith(".*", StringComparison.Ordinal)
-            ? !unresolved && name.AsSpan().StartsWith(pattern.AsSpan(0, pattern.Length - 1), StringComparison.Ordinal)
+            ? !guessed && name.AsSpan().StartsWith(pattern.AsSpan(0, pattern.Length - 1), StringComparison.Ordinal)
             : string.Equals(pattern, name, StringComparison.Ordinal);
 
     static Node RuleNode(Rule rule, List<string>? notAssessed)
