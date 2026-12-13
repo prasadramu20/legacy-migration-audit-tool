@@ -71,6 +71,7 @@ Details and rejected alternatives are in `docs/decisions/`. Add a new record whe
 | [0013](docs/decisions/0013-run-audits-from-ui.md) | Audits can be started from the web UI, with a key printed by `ui` |
 | [0014](docs/decisions/0014-module-identity-and-libraries.md) | Projects sharing an assembly name stay separate; third-party DLLs are listed, not audited |
 | [0015](docs/decisions/0015-core-and-add-on-packs.md) | Open core; NFR rules and HTML, PDF and Word reports are a private add-on pack |
+| [0016](docs/decisions/0016-decomposition-readiness.md) | Decomposition readiness: table usage and seams in the core, the service report in a pack ([plan](docs/plan-decomposition.md), not started) |
 
 ## Roadmap
 
