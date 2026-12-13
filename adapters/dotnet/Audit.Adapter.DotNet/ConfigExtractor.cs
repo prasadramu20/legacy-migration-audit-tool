@@ -131,11 +131,29 @@ static partial class ConfigExtractor
                 Setting(add, "appSettings/add", key, true);
         }
 
-        // Attributes with a fixed set of values, safe to keep.
-        foreach (var (section, attribute) in new[] { ("compilation", "debug"), ("customErrors", "mode"), ("sessionState", "mode"), ("authentication", "mode"), ("trust", "level") })
-            foreach (var element in Sections("system.web").Elements(section))
-                if (element.Attribute(attribute)?.Value is { } value)
-                    Setting(element, $"system.web/{section}", null, false, (attribute, value));
+        // Attributes with a fixed set of values, safe to keep. One setting per element holds them all.
+        void Switches(string path, IEnumerable<XElement> elements, params string[] attributes)
+        {
+            foreach (var element in elements)
+            {
+                var values = attributes.Where(a => element.Attribute(a) is not null)
+                    .Select(a => (a, element.Attribute(a)!.Value)).ToArray();
+                if (values.Length > 0) Setting(element, path, null, false, values);
+            }
+        }
+
+        IEnumerable<XElement> Web(string section) => Sections("system.web").Elements(section);
+        Switches("system.web/compilation", Web("compilation"), "debug");
+        Switches("system.web/customErrors", Web("customErrors"), "mode");
+        Switches("system.web/sessionState", Web("sessionState"), "mode", "cookieless");
+        Switches("system.web/authentication", Web("authentication"), "mode");
+        Switches("system.web/authentication/forms", Web("authentication").Elements("forms"), "requireSSL", "cookieless");
+        Switches("system.web/trust", Web("trust"), "level");
+        Switches("system.web/pages", Web("pages"), "validateRequest", "enableViewStateMac", "enableEventValidation", "viewStateEncryptionMode");
+        Switches("system.web/httpRuntime", Web("httpRuntime"), "requestValidationMode", "enableHeaderChecking");
+        Switches("system.web/httpCookies", Web("httpCookies"), "requireSSL", "httpOnlyCookies");
+        Switches("system.web/trace", Web("trace"), "enabled");
+        Switches("system.webServer/directoryBrowse", Sections("system.webServer").Elements("directoryBrowse"), "enabled");
 
         foreach (var (parent, section) in new[] { ("system.web", "httpModules"), ("system.web", "httpHandlers"), ("system.webServer", "modules"), ("system.webServer", "handlers") })
             foreach (var add in Sections(parent).Elements(section).Elements("add"))
@@ -144,7 +162,9 @@ static partial class ConfigExtractor
 
         foreach (var machineKey in Sections("system.web").Elements("machineKey"))
             Setting(machineKey, "system.web/machineKey", null,
-                new[] { "validationKey", "decryptionKey" }.Any(a => machineKey.Attribute(a)?.Value is { } v && !v.StartsWith("AutoGenerate")));
+                new[] { "validationKey", "decryptionKey" }.Any(a => machineKey.Attribute(a)?.Value is { } v && !v.StartsWith("AutoGenerate")),
+                [.. new[] { "validation", "decryption" }.Where(a => machineKey.Attribute(a) is not null)
+                    .Select(a => (a, machineKey.Attribute(a)!.Value))]);
 
         foreach (var identity in Sections("system.web").Elements("identity"))
             Setting(identity, "system.web/identity", null, identity.Attribute("password") is not null,
