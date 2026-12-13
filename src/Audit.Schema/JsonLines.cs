@@ -13,7 +13,7 @@ public sealed record AdapterOutput(
 public static class SchemaVersion
 {
     public const int Major = 1;
-    public const int Minor = 4;
+    public const int Minor = 5;
     public static readonly string Current = $"{Major}.{Minor}";
 }
 

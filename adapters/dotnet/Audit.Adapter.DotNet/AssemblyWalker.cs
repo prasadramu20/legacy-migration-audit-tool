@@ -115,6 +115,7 @@ sealed partial class AssemblyWalker(
         }
 
         Catches(typeId, owner, initializer, method, member, lines);
+        Data(typeId, owner, initializer, method, member, lines);
 
         // A local has no line of its own, so it counts only where no instruction showed the type.
         foreach (var name in method.Body.Variables.SelectMany(v => ExternalTypes(v.VariableType)))
@@ -122,6 +123,19 @@ sealed partial class AssemblyWalker(
             var to = External(name, At(member));
             if (!graph.HasEdge(EdgeType.UsesApi, owner, to) && !graph.HasEdge(EdgeType.UsesApi, typeId, to))
                 Api(typeId, owner, name, At(member));
+        }
+    }
+
+    /// <summary>The tables and procedures the method's strings name.</summary>
+    void Data(string typeId, string owner, bool initializer, MethodDefinition method, string member, Dictionary<Instruction, SequencePoint?> lines)
+    {
+        // As in Has: source records a field initializer against the type.
+        var from = initializer && graph.HasData(typeId) ? typeId : owner;
+        foreach (var found in IlStrings.In(method))
+        {
+            var at = At(member, lines.GetValueOrDefault(found.At));
+            if (found.Procedure) graph.Procedure(from, found.Text, at);
+            else graph.Sql(from, found.Text!, at);
         }
     }
 

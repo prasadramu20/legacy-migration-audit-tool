@@ -109,6 +109,8 @@ The schema is the contract between adapters and everything else. It is defined b
 | Package | Third-party dependency | ecosystem, name, version |
 | ExternalApi | Platform or library API used | qualifiedName |
 | DataStore | Database or other store | provider, redacted name |
+| Table | A table or view named by code, one node per name across the estate (schema 1.5) | name |
+| Procedure | A stored procedure or package call named by code (schema 1.5) | name |
 | Endpoint | Exposed entry point: page, service, route | protocol, route or contract |
 | Setting | A configuration entry that matters to migration or NFR rules | element, selected attributes, containsSecret |
 | Finding | One rule match | severity, message, confidence |
@@ -121,12 +123,12 @@ The schema is the contract between adapters and everything else. It is defined b
 | Edge | From → To |
 |---|---|
 | CONTAINS | Repo → Module → Namespace → Type → Method |
-| CALLS | Method → Method |
+| CALLS | Method → Method; Type or Method → Procedure |
 | DEPENDS_ON | Module → Module or Package; Type → Type |
 | INHERITS | Type → Type |
 | IMPLEMENTS | Type → Type (interface) |
 | USES_API | Type or Method → ExternalApi |
-| READS, WRITES | Type or Method → DataStore |
+| READS, WRITES | Type or Method → Table |
 | EXPOSES | Module or Type → Endpoint |
 | VIOLATES **(proposed)** | Finding → Rule |
 | AFFECTS **(proposed)** | Finding → any code node; Assessment → Module |
@@ -241,7 +243,7 @@ flowchart TD
 
 Settings become `Setting` nodes under their module, connection strings `DataStore` nodes (name, provider, database name), markup files `Endpoint` nodes. A file belongs to the project whose folder holds it, otherwise to the `Repo` node. Values of application settings and connection strings are never stored, nor are server or user names.
 
-**Data access (v0.1):** connection configuration and use of data APIs (ADO.NET, LINQ to SQL, Entity Framework). Table-level READS and WRITES from SQL strings is later work.
+**Data access (v0.1):** connection configuration and use of data APIs (ADO.NET, LINQ to SQL, Entity Framework). Table-level READS and WRITES come from SQL strings in source and binaries (schema 1.5). A leading `dbo.` is dropped, so that both spellings are one table. A name with a prefix set at run time is recorded without it, with `inferred` confidence. Where a table or procedure name cannot be seen, the code gets the `unknownTable` or `unknownProcedure` construct. SQL text is not stored.
 
 **Not yet covered:** VB.NET source. VB.NET assemblies are still readable through the binary path.
 

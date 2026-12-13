@@ -13,7 +13,7 @@
 | Partial | 14 | 14 | 3 |
 | Prose that looks like SQL | 7 | 7 | 7 |
 
-The one tokenizer miss is `UPDATE o ... FROM Orders o`, where the alias is reported instead of the table. It is a regression from the rules that reject prose, and D1 must fix it.
+The one tokenizer miss is `DELETE o FROM Orders o ...`, where the table is reported as read and not written. It is a regression from the rules that reject prose, and D1 must fix it.
 
 The tokenizer's rules were adjusted against this corpus and BlogEngine.NET, so these figures are the best case. SQL neither has seen will do worse.
 

@@ -1,6 +1,6 @@
 # Decomposition readiness plan
 
-Saved 2026-12-13. **D0 is done; D1 to D5 are not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
+Saved 2026-12-13. **D0 and D1 are done; D2 to D5 are not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
 
 ## Done means
 
@@ -31,9 +31,20 @@ Total: 25 working days. D1 to D3 are worth releasing without the rest.
 
 | Spike | Result | What it changes |
 |---|---|---|
-| [Reading SQL](spikes/d0-reading-sql.md) | A tokenizer does better than ScriptDom on Oracle and partial SQL | D1: no new dependency. A name with a run-time prefix is reported as `inferred` (proposed) |
+| [Reading SQL](spikes/d0-reading-sql.md) | A tokenizer does better than ScriptDom on Oracle and partial SQL | D1: no new dependency. A name with a run-time prefix is reported as `inferred` (built) |
 | [SQL in binaries](spikes/d0-sql-in-binaries.md) | 26 of 27 uses found on the sample; no real binaries measured | D1: follow string values through the method, in source and IL |
 | [Seam quality](spikes/d0-seam-quality.md) | Groups read as features once hubs are set aside; they shift with visiting order | D4: list hubs separately, leave tests out, show how stable a group is (proposed) |
+
+### D1 (2026-12-13)
+
+Table and procedure uses are in the graph (schema 1.5); no report shows them until D3. Every SQL use in the sample monolith is found in source and in Debug and Release binaries, or listed as unknown. On BlogEngine.NET (source) it finds 24 tables, with their prefix set aside as `inferred`; the `FileStore*` tables are left for D2.
+
+Limits found while building it:
+
+- Branches are not followed: a string built differently in two branches is read as both, one after the other.
+- In source, a `static readonly` string declared in another file is not read, so the table is reported as unknown.
+- A command whose text comes from another method or from configuration is not seen.
+- The audit of BlogEngine.NET took about 10 to 25% longer than before. Timings on the development machine vary, and nothing near 1 million lines has been measured.
 
 ## What is reported as unknown
 

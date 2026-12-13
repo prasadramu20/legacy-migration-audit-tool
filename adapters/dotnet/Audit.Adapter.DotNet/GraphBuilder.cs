@@ -43,6 +43,11 @@ sealed class GraphBuilder
             : null;
     }
 
+    readonly HashSet<string> _readersAndWriters = new(StringComparer.Ordinal);
+
+    /// <summary>Whether a table use is already recorded against this node.</summary>
+    public bool HasData(string id) => _readersAndWriters.Contains(id);
+
     public bool HasEdge(EdgeType type, string from, string to) => _edges.ContainsKey((type, from, to));
 
     /// <summary>Records that code has a pattern, as an edge to the one node for that pattern.</summary>
@@ -50,6 +55,34 @@ sealed class GraphBuilder
     {
         var node = Node(NodeType.Construct, ConstructId(construct), construct, evidence);
         Edge(EdgeType.Has, owner, node, evidence);
+    }
+
+    /// <summary>Records the tables and procedures one SQL string names, against the code that holds it.</summary>
+    public void Sql(string owner, string text, Evidence evidence)
+    {
+        foreach (var use in SqlText.Read(text))
+            if (use.Kind == SqlText.Kind.Call) Procedure(owner, use.Name, evidence);
+            else if (use.Name is null) Has(owner, Constructs.UnknownTable, evidence);
+            else
+                Named(owner, use.Kind == SqlText.Kind.Read ? EdgeType.Reads : EdgeType.Writes, NodeType.Table, use.Name,
+                    use.Prefixed ? evidence with { Confidence = Confidence.Inferred } : evidence);
+    }
+
+    /// <param name="name">Null when the code does not show it.</param>
+    public void Procedure(string owner, string? name, Evidence evidence)
+    {
+        if (string.IsNullOrWhiteSpace(name) || name.Contains(SqlText.Hole)) Has(owner, Constructs.UnknownProcedure, evidence);
+        else Named(owner, EdgeType.Calls, NodeType.Procedure, name.Replace("[", "").Replace("]", "").Trim(), evidence);
+    }
+
+    // One node per name across the estate, or two modules sharing a table would not be seen to. Case and
+    // the default "dbo" schema do not make another table.
+    void Named(string owner, EdgeType edge, NodeType type, string name, Evidence evidence)
+    {
+        if (name.StartsWith("dbo.", StringComparison.OrdinalIgnoreCase)) name = name[4..];
+        var node = Node(type, Identity.NodeId(type, name.ToLowerInvariant()), name, evidence);
+        Edge(edge, owner, node, evidence);
+        if (type == NodeType.Table) _readersAndWriters.Add(owner);
     }
 
     public static string ConstructId(string construct) => Identity.NodeId(NodeType.Construct, construct);

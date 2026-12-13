@@ -12,6 +12,8 @@ sealed class TreeWalker(
     static readonly SymbolDisplayFormat Qualified = new(
         typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypesAndNamespaces);
 
+    readonly SourceSql _strings = new(model);
+
     /// <summary>The innermost declared type or method; the module outside any type.</summary>
     string _owner = "";
 
@@ -166,6 +168,104 @@ sealed class TreeWalker(
             : [((InterpolatedStringTextSyntax)c).TextToken.ValueText]),
         _ => [model.GetConstantValue(expression).Value as string],
     };
+
+    // SQL is read where a string is put to use: passed on, returned or stored outside a local. Read there,
+    // a string built up over several statements is one string, and belongs to the method that runs it.
+    public override void VisitArgument(ArgumentSyntax node)
+    {
+        if (node.Parent?.Parent is not { } call || !BuildsStrings(call)) Sql(node.Expression);
+        base.VisitArgument(node);
+    }
+
+    public override void VisitReturnStatement(ReturnStatementSyntax node)
+    {
+        if (node.Expression is { } value) Sql(value);
+        base.VisitReturnStatement(node);
+    }
+
+    public override void VisitArrowExpressionClause(ArrowExpressionClauseSyntax node)
+    {
+        Sql(node.Expression);
+        base.VisitArrowExpressionClause(node);
+    }
+
+    public override void VisitInitializerExpression(InitializerExpressionSyntax node)
+    {
+        foreach (var element in node.Expressions.Where(e => e is not AssignmentExpressionSyntax)) Sql(element);
+        base.VisitInitializerExpression(node);
+    }
+
+    public override void VisitAssignmentExpression(AssignmentExpressionSyntax node)
+    {
+        if (node.IsKind(SyntaxKind.SimpleAssignmentExpression) && model.GetSymbolInfo(node.Left).Symbol is not ILocalSymbol)
+            Sql(node.Right);
+        if (node.Right is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "StoredProcedure" })
+            StoredProcedure(node);
+        base.VisitAssignmentExpression(node);
+    }
+
+    // A read-only field or constant is read where it is used; other fields and properties, where they are set up.
+    public override void VisitEqualsValueClause(EqualsValueClauseSyntax node)
+    {
+        if (node.Parent is PropertyDeclarationSyntax
+            || node.Parent is VariableDeclaratorSyntax variable
+                && model.GetDeclaredSymbol(variable) is IFieldSymbol { IsConst: false, IsReadOnly: false })
+            Sql(node.Value);
+        base.VisitEqualsValueClause(node);
+    }
+
+    // string.Format and StringBuilder.Append make a string; what they are given is not yet put to use.
+    bool BuildsStrings(SyntaxNode call) => call switch
+    {
+        InvocationExpressionSyntax { Expression: MemberAccessExpressionSyntax access } =>
+            access.Expression.ToString() is "string" or "String" or "System.String"
+            || access.Name.Identifier.ValueText.StartsWith("Append", StringComparison.Ordinal)
+                && model.GetTypeInfo(access.Expression).Type?.Name == "StringBuilder",
+        BaseObjectCreationExpressionSyntax created => model.GetTypeInfo(created).Type?.Name == "StringBuilder",
+        _ => false,
+    };
+
+    void Sql(ExpressionSyntax expression)
+    {
+        // Only strings, so that other arguments are not traced through their methods.
+        if (expression is not ConditionalExpressionSyntax && model.GetTypeInfo(expression).Type?.SpecialType != SpecialType.System_String)
+            return;
+
+        switch (expression)
+        {
+            case ConditionalExpressionSyntax either:
+                Sql(either.WhenTrue);
+                Sql(either.WhenFalse);
+                break;
+            case LiteralExpressionSyntax or InterpolatedStringExpressionSyntax or BinaryExpressionSyntax or ParenthesizedExpressionSyntax
+                or IdentifierNameSyntax or MemberAccessExpressionSyntax or InvocationExpressionSyntax:
+                graph.Sql(_owner, _strings.Value(expression), At(expression.GetLocation()));
+                break;
+        }
+    }
+
+    /// <summary>"CommandType = CommandType.StoredProcedure", in an initializer or on a command already made.</summary>
+    void StoredProcedure(AssignmentExpressionSyntax assignment)
+    {
+        ExpressionSyntax? text = null;
+        if (assignment.Parent is InitializerExpressionSyntax { Parent: BaseObjectCreationExpressionSyntax created } initializer)
+        {
+            text = initializer.Expressions.OfType<AssignmentExpressionSyntax>().FirstOrDefault(a => a.Left.ToString() == "CommandText")?.Right
+                ?? created.ArgumentList?.Arguments.FirstOrDefault()?.Expression;
+        }
+        else if (assignment.Left is MemberAccessExpressionSyntax { Expression: { } command })
+        {
+            var method = assignment.Ancestors().FirstOrDefault(a => a is BaseMethodDeclarationSyntax) ?? assignment.SyntaxTree.GetRoot();
+            var declared = model.GetSymbolInfo(command).Symbol?.DeclaringSyntaxReferences.FirstOrDefault()?.GetSyntax() as VariableDeclaratorSyntax;
+            text = method.DescendantNodes().OfType<AssignmentExpressionSyntax>()
+                    .LastOrDefault(a => a.Left is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "CommandText" } m
+                        && m.Expression.ToString() == command.ToString())?.Right
+                ?? (declared?.Initializer?.Value as BaseObjectCreationExpressionSyntax)?.ArgumentList?.Arguments.FirstOrDefault()?.Expression;
+        }
+
+        // A text from another file cannot be read here, and counts as not known.
+        graph.Procedure(_owner, text is null || text.SyntaxTree != model.SyntaxTree ? null : _strings.Value(text), At(assignment.GetLocation()));
+    }
 
     public override void VisitObjectCreationExpression(ObjectCreationExpressionSyntax node)
     {

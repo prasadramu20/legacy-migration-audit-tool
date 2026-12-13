@@ -1,6 +1,6 @@
 namespace Audit.Schema;
 
-public enum NodeType { Repo, Module, Namespace, Type, Method, Package, ExternalApi, DataStore, Endpoint, Finding, Rule, Setting, Construct, Assessment }
+public enum NodeType { Repo, Module, Namespace, Type, Method, Package, ExternalApi, DataStore, Endpoint, Finding, Rule, Setting, Construct, Assessment, Table, Procedure }
 
 public enum EdgeType { Contains, Calls, DependsOn, Inherits, Implements, UsesApi, Reads, Writes, Exposes, Violates, Affects, Has }
 
@@ -40,6 +40,12 @@ public static class Constructs
 
     /// <summary>A password or key written in the code. The value is never recorded.</summary>
     public const string HardcodedSecret = "hardcodedSecret";
+
+    /// <summary>SQL that reads or writes a table whose name the code does not show.</summary>
+    public const string UnknownTable = "unknownTable";
+
+    /// <summary>A stored procedure call whose name the code does not show.</summary>
+    public const string UnknownProcedure = "unknownProcedure";
 }
 
 /// <summary>Property names that adapters and analyzers share.</summary>
