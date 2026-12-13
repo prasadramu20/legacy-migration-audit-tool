@@ -1,0 +1,44 @@
+sqlserver	SELECT TOP 10 * FROM dbo.Orders WITH (NOLOCK) WHERE Id = @id	READS:dbo.Orders
+sqlserver	SELECT o.Id, c.Name FROM [dbo].[Order Lines] o INNER JOIN Customers AS c ON c.Id = o.CustomerId	READS:dbo.Order Lines,READS:Customers
+sqlserver	UPDATE o SET o.Closed = 1 FROM Orders o JOIN Customers c ON c.Id = o.CustomerId	WRITES:Orders,READS:Customers
+sqlserver	DELETE o FROM Orders o INNER JOIN Old x ON x.Id = o.Id	WRITES:Orders,READS:Old
+sqlserver	INSERT INTO Audit (Who, At) VALUES (@who, GETDATE())	WRITES:Audit
+sqlserver	WITH r AS (SELECT Id FROM Orders), s AS (SELECT Id FROM r) SELECT * FROM s	READS:Orders
+sqlserver	SELECT * FROM Orders o CROSS APPLY dbo.fn_Lines(o.Id) l	READS:Orders
+sqlserver	SELECT * INTO #work FROM Stock; UPDATE Stock SET OnHand = 0; DROP TABLE #work	READS:Stock,WRITES:Stock
+sqlserver	SELECT Name FROM Products WHERE Id IN (SELECT ProductId FROM Stock) UNION SELECT Name FROM Archive.dbo.Products	READS:Products,READS:Stock,READS:Archive.dbo.Products
+sqlserver	IF EXISTS (SELECT 1 FROM Users WHERE Name = 'from nowhere') UPDATE Users SET Seen = 1	READS:Users,WRITES:Users
+sqlserver	EXEC dbo.usp_Close @id = 1	CALLS:dbo.usp_Close
+sqlserver	TRUNCATE TABLE ReportCache	WRITES:ReportCache
+sqlserver	MERGE Stock AS t USING Feed AS f ON t.Id = f.Id WHEN MATCHED THEN UPDATE SET t.N = f.N WHEN NOT MATCHED THEN INSERT (Id) VALUES (f.Id);	WRITES:Stock,READS:Feed
+sqlserver	SELECT TRIM(BOTH ' ' FROM Name) FROM Customers	READS:Customers
+oracle	SELECT /*+ INDEX(o) */ o.id FROM sales.orders o, sales.customers c WHERE o.cid = c.id(+) AND o.id = :id	READS:sales.orders,READS:sales.customers
+oracle	SELECT seq_order.NEXTVAL FROM dual	
+oracle	DELETE orders WHERE id = :id	WRITES:orders
+oracle	SELECT * FROM orders@archive_link WHERE ROWNUM < 10	READS:orders
+oracle	INSERT ALL INTO t1 (a) VALUES (1) INTO t2 (a) VALUES (2) SELECT * FROM dual	WRITES:t1,WRITES:t2
+oracle	BEGIN pkg_orders.close_order(:id); END;	CALLS:pkg_orders.close_order
+oracle	SELECT EXTRACT(YEAR FROM created) FROM orders	READS:orders
+oracle	SELECT * FROM employees START WITH manager IS NULL CONNECT BY PRIOR id = manager	READS:employees
+oracle	MERGE INTO WAREHOUSE.STOCK s USING (SELECT * FROM WAREHOUSE.STOCK_FEED) f ON (s.PID = f.PID) WHEN MATCHED THEN UPDATE SET s.N = f.N	WRITES:WAREHOUSE.STOCK,READS:WAREHOUSE.STOCK_FEED
+partial	SELECT Id FROM Orders WHERE Id = {?}	READS:Orders
+partial	SELECT * FROM Orders WHERE Name = '{?}'	READS:Orders
+partial	SELECT * FROM Orders WHERE Id = 	READS:Orders
+partial	SELECT {?} FROM Orders {?}	READS:Orders
+partial	SELECT * FROM 	
+partial	SELECT * FROM {?}	READS:?
+partial	DELETE FROM Orders_{?}	WRITES:?
+partial	INSERT INTO {?} (A) VALUES (1)	WRITES:?
+partial	 FROM Orders	READS:Orders
+partial	 LEFT JOIN Customers c ON c.Id = o.CustomerId	READS:Customers
+partial	UPDATE Stock SET OnHand = 	WRITES:Stock
+partial	SELECT * FROM Orders WHERE Id IN ({?}) ORDER BY 	READS:Orders
+partial	INSERT INTO Orders (Id, Total) VALUES (	WRITES:Orders
+prose	Select a product from the list to update the set of counts.	
+prose	Delete the file from your computer	
+prose	Update your profile	
+prose	Insert the card into the reader	
+prose	Failed to select rows from table	
+prose	from the beginning	
+prose	With thanks from all of us	
+partial	SELECT * FROM {?}Posts WHERE Id = 1	READS:~Posts

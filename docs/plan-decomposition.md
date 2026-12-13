@@ -1,6 +1,6 @@
 # Decomposition readiness plan
 
-Saved 2026-12-13. **Not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
+Saved 2026-12-13. **D0 is done; D1 to D5 are not started.** The decision is [0016](decisions/0016-decomposition-readiness.md). Estimates assume 40 hours a week and are rough.
 
 ## Done means
 
@@ -27,6 +27,14 @@ Total: 25 working days. D1 to D3 are worth releasing without the rest.
 | SQL in binaries | How much SQL is still readable as string literals in IL, also when joined together? | Table usage needs source, and the report says so |
 | Seam quality | Do Louvain groups on a public legacy application make sense to a reader? | Show coupling and shared tables only, without suggested groups |
 
+### Results (2026-12-13)
+
+| Spike | Result | What it changes |
+|---|---|---|
+| [Reading SQL](spikes/d0-reading-sql.md) | A tokenizer does better than ScriptDom on Oracle and partial SQL | D1: no new dependency. A name with a run-time prefix is reported as `inferred` (proposed) |
+| [SQL in binaries](spikes/d0-sql-in-binaries.md) | 26 of 27 uses found on the sample; no real binaries measured | D1: follow string values through the method, in source and IL |
+| [Seam quality](spikes/d0-seam-quality.md) | Groups read as features once hubs are set aside; they shift with visiting order | D4: list hubs separately, leave tests out, show how stable a group is (proposed) |
+
 ## What is reported as unknown
 
 - SQL whose table name is built at run time.
@@ -44,5 +52,5 @@ Total: 25 working days. D1 to D3 are worth releasing without the rest.
 ## Open questions
 
 - Does this come before the Java adapter (roadmap v0.3), and which release number does it take?
-- Louvain: a library or our own code?
+- Louvain: a library or our own code? The D0 spike suggests our own.
 - Should seams group types, or only whole modules in a first version?

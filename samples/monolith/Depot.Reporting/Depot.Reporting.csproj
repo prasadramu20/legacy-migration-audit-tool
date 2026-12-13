@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Data.Linq" />
+    <ProjectReference Include="../Depot.Common/Depot.Common.csproj" />
+  </ItemGroup>
+</Project>
