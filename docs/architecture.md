@@ -127,6 +127,7 @@ The schema is the contract between adapters and everything else. It is defined b
 | DEPENDS_ON | Module → Module or Package; Type → Type |
 | INHERITS | Type → Type |
 | IMPLEMENTS | Type → Type (interface) |
+| REFERENCES | Type → Type, between the estate's own types: a field, parameter, variable, new object or member used (schema 1.6) |
 | USES_API | Type or Method → ExternalApi |
 | READS, WRITES | Type or Method → Table |
 | EXPOSES | Module or Type → Endpoint |
@@ -319,7 +320,7 @@ Analyzers load the graph into memory and run in C# ([0005](decisions/0005-algori
 | Cycles | Strongly connected components (Tarjan, iterative **(proposed)**) | v0.1 |
 | Migration waves | Topological order of the condensed graph | v0.1 |
 | Scoring | Weighted formula, section 10 | v0.1 |
-| Seams | Louvain communities and betweenness centrality | v0.3 |
+| Seams | Louvain communities and betweenness centrality | built |
 | Hotspots | **(proposed)** High complexity combined with high fan-in | not assigned |
 | Dead code, orphaned modules | Unreachable from endpoints and entry points | not assigned |
 | Layering violations | Dependencies against configured layers | not assigned |
@@ -335,12 +336,14 @@ Cycles are listed in the report as work to untangle, since their modules must mo
 
 **(proposed)** Waves express dependency order only. Some migrations also need multi-targeting or a strangler facade, which the report should state and not imply that order alone is enough.
 
-### Seams (v0.3)
+### Seams
 
-- Louvain groups types that are densely connected; a boundary between groups is a candidate split.
-- Betweenness highlights types that many paths pass through, which are coupling risks.
-- **(proposed)** Use a fixed random seed so results are reproducible. Betweenness (Brandes) grows quickly with graph size, so sample large graphs and say so in the report.
-- Seams are suggestions, and the report must present them that way.
+- Points are the estate's own types, nested ones counted with their holder, and the tables they use where the graph holds them. Test modules are left out.
+- A link's weight is the number of different calls, base types and references between two types; using a table adds a link.
+- Widely used types and tables are set aside before grouping and listed as what to untangle first.
+- Louvain (our own, in C#) visits points in a fixed order. It is run again in four other orders with fixed seeds, and each group reports the share of its pairs that stayed together.
+- Betweenness (Brandes) is sampled from at most 399 starting points; it lists types that connect groups.
+- At most 20 groups of four or more types are listed. Seams are suggestions, and the report says so.
 
 ### Dead code caveat
 

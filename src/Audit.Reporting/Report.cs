@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 using Audit.Schema;
 using Audit.Store;
 
@@ -54,6 +55,9 @@ public sealed record ReportModel(
 {
     /// <summary>Sections an add-on wrote, or that say what needs one.</summary>
     public IReadOnlyList<Report.Block> Added { get; init; } = [];
+
+    /// <summary>Null for a scan analyzed before seams were looked for.</summary>
+    public SeamAnalysis? Seams { get; init; }
 }
 
 /// <summary>Reads a scan into the model, and writes it as Markdown or SARIF.</summary>
@@ -166,6 +170,7 @@ public static partial class Report
             dataStores, endpoints, packages, libraries, findings, notAssessed, await store.GetDiagnosticsAsync(scan.Id, ct))
         {
             Added = Added(sections ?? [], nodes, edges),
+            Seams = estate.Props.TryGetValue("seams", out var seams) ? JsonSerializer.Deserialize<SeamAnalysis>(seams) : null,
         };
     }
 

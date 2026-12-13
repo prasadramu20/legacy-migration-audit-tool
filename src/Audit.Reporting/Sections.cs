@@ -45,6 +45,7 @@ public static partial class Report
         NfrReadiness(m, blocks, nfr);
 
         Dependencies(m, blocks);
+        blocks.AddRange(Seams(m));
         blocks.AddRange(m.Added);
         Waves(m, blocks);
         AuditCoverage(m, blocks);
@@ -213,6 +214,66 @@ public static partial class Report
         var index = drawn.Select((a, i) => (a.ModuleId, i)).ToDictionary(x => x.ModuleId, x => x.i, StringComparer.Ordinal);
         blocks.Add(new Diagram(drawn.Select(a => (a.Module, a.Wave)).ToList(),
             m.Dependencies.Select(d => (index[d.From], index[d.To])).ToList()));
+    }
+
+    const string SeamCaveat =
+        "Groups of types that refer to each other more than to the rest, as places where a part might be split out. They are " +
+        "suggestions to check, not a design: visiting the same code in another order can group some types differently, so " +
+        "each group shows how much of it held together. Only references the audit could resolve count.";
+
+    public static List<Block> Seams(ReportModel m)
+    {
+        var blocks = new List<Block> { new Heading(2, "Candidate seams") };
+        if (m.Seams is not { } seams)
+        {
+            blocks.Add(new Paragraph("Not looked for: this scan was analyzed by an earlier version. Run analyze again."));
+            return blocks;
+        }
+
+        blocks.Add(new Paragraph(SeamCaveat));
+        var data = seams.UsesTables
+            ? "Types that use the same table are drawn together."
+            : "They ignore data: which code shares a table is not known here, and shared data often decides where a split can be made.";
+        var tests = seams.TestModules.Count > 0 ? $" Left out as tests: {string.Join(", ", seams.TestModules)}." : "";
+        blocks.Add(new Paragraph($"Types in a listed group: {Text(seams.Grouped)} of {Text(seams.Types)}. {data}{tests}", Strong: true));
+
+        blocks.Add(new Heading(3, $"Groups ({Text(seams.Groups.Count)})"));
+        if (seams.Groups.Count == 0) blocks.Add(new Paragraph("No group of four or more types was found."));
+        else
+        {
+            string[] headers = ["Group", "Types", "Modules", "Main types", "References inside", "References out", "Held together"];
+            var rows = seams.Groups.Select(g => new[]
+            {
+                Text(g.Number), Text(g.Types), string.Join('\n', g.Modules), string.Join('\n', g.MainTypes),
+                Text(g.Inside), Text(g.Across), $"{Text(g.HeldTogether)}%",
+            }).ToList();
+            if (seams.UsesTables)
+            {
+                headers = [.. headers, "Tables"];
+                rows = rows.Zip(seams.Groups, (row, g) => (string[])[.. row,
+                    string.Join('\n', g.Tables.Select(t => g.SharedTables.Contains(t) ? $"{t} (also used outside)" : t))]).ToList();
+            }
+
+            blocks.Add(new Table(headers, rows));
+        }
+
+        if (seams.GroupsHidden > 0) blocks.Add(new Paragraph($"Smaller groups not listed: {Text(seams.GroupsHidden)}."));
+
+        if (seams.Hubs.Count > 0)
+        {
+            blocks.Add(new Heading(3, $"Used too widely to group ({Text(seams.Hubs.Count)})"));
+            blocks.Add(new Paragraph("Set aside before grouping. Any split has to decide what happens to these first."));
+            blocks.Add(new Table(["Type or table", "Used by types"], seams.Hubs.Select(h => new[] { h.Name, Text(h.UsedBy) }).ToList()));
+        }
+
+        if (seams.Connectors.Count > 0)
+        {
+            blocks.Add(new Heading(3, "Types that connect groups"));
+            blocks.Add(new Table(["Type", "Module", "Groups it touches"],
+                seams.Connectors.Select(c => new[] { c.Type, c.Module, Text(c.Groups) }).ToList()));
+        }
+
+        return blocks;
     }
 
     static void Waves(ReportModel m, List<Block> blocks)

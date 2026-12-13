@@ -58,6 +58,7 @@ sealed partial class AssemblyWalker(
                     if (field.HasConstant && field.Constant is string constant && Patterns.Secret(field.Name, constant))
                         graph.Has(typeId, Constructs.HardcodedSecret, At(name));
                     Use(typeId, field.FieldType, At(name));
+                    Refer(typeId, field.FieldType, At(name));
                     Attributes(typeId, field, name);
                 }
                 foreach (var property in type.Properties) Attributes(typeId, property, name);
@@ -91,6 +92,7 @@ sealed partial class AssemblyWalker(
             Security(owner, method, member);
             Use(owner, method.ReturnType, At(member));
             foreach (var parameter in method.Parameters) Use(owner, parameter.ParameterType, At(member));
+            foreach (var used in method.Parameters.Select(p => p.ParameterType).Prepend(method.ReturnType)) Refer(typeId, used, At(member));
         }
 
         if (!method.HasBody) return;
@@ -111,6 +113,13 @@ sealed partial class AssemblyWalker(
             lines[instruction] = line;
             Literals(typeId, owner, initializer, instruction, literals, At(member, line));
             if (IsFileWriter(instruction)) Has(typeId, owner, initializer, Constructs.FileWriter, At(member, line));
+            if (instruction.Operand is MemberReference operand)
+            {
+                Refer(typeId, operand as TypeReference ?? operand.DeclaringType, At(member, line));
+                if (operand is GenericInstanceMethod made)
+                    foreach (var argument in made.GenericArguments) Refer(typeId, argument, At(member, line));
+            }
+
             switch (instruction.Operand)
             {
                 case MethodReference call: Call(typeId, owner, call, At(member, line)); break;
@@ -340,6 +349,27 @@ sealed partial class AssemblyWalker(
             var member = accessor ? call.Name[4..] : call.Name;
             Api(typeId, owner, $"{Names.Readable(Names.Key(declaring))}.{member}", at);
         }
+    }
+
+    /// <summary>Which of the estate's own types a type refers to: what a part cannot be split off without.</summary>
+    void Refer(string typeId, TypeReference? type, Evidence at)
+    {
+        switch (type)
+        {
+            case null or GenericParameter or FunctionPointerType:
+                return;
+            case GenericInstanceType generic:
+                foreach (var argument in generic.GenericArguments) Refer(typeId, argument, at);
+                Refer(typeId, generic.ElementType, at);
+                return;
+            case TypeSpecification wrapper:
+                Refer(typeId, wrapper.ElementType, at);
+                return;
+        }
+
+        if (AssemblyOf(type) is not { } target || IsGenerated(type.Name)) return;
+        var to = Names.TypeId(target, Names.Key(type));
+        if (to != typeId && !graph.HasEdge(EdgeType.References, typeId, to)) graph.Edge(EdgeType.References, typeId, to, at);
     }
 
     void Base(EdgeType kind, string typeId, TypeReference parent, string member)

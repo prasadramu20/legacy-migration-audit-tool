@@ -2,7 +2,7 @@ namespace Audit.Schema;
 
 public enum NodeType { Repo, Module, Namespace, Type, Method, Package, ExternalApi, DataStore, Endpoint, Finding, Rule, Setting, Construct, Assessment, Table, Procedure }
 
-public enum EdgeType { Contains, Calls, DependsOn, Inherits, Implements, UsesApi, Reads, Writes, Exposes, Violates, Affects, Has }
+public enum EdgeType { Contains, Calls, DependsOn, Inherits, Implements, UsesApi, Reads, Writes, Exposes, Violates, Affects, Has, References }
 
 /// <summary>Ordered from strongest to weakest.</summary>
 public enum Confidence { Source, Binary, Inferred }

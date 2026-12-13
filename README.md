@@ -28,7 +28,7 @@ This open-source tool audits a legacy application estate. It reads C# source, co
 
 You can add rules of your own in YAML, for example for an internal framework.
 
-It also lists modules, target frameworks, NuGet packages, third-party DLLs, data stores and endpoints, and shows dependencies and cycles between modules.
+It also lists modules, target frameworks, NuGet packages, third-party DLLs, data stores and endpoints, and shows dependencies and cycles between modules. It suggests candidate seams: groups of types that refer to each other more than to the rest, the widely used types to untangle first, and how far each group depends on the order the code was visited in.
 
 ## Example
 
@@ -166,6 +166,7 @@ Exit codes: `0` complete, `2` partial (some units were not analysed), `1` failed
 - Solution files are not read, and project conditions and wildcards are not evaluated.
 - The code pattern rules are heuristics, and their false positive rate has not been measured. Check findings before acting on them.
 - Score weights and thresholds are uncalibrated.
+- Candidate seams are suggestions from the shape of the code. Nobody who knows a real application has checked them.
 - The SARIF output has not been validated against its schema or loaded into another tool.
 - Tried on small samples, one synthetic graph and one open-source application of about 80,000 lines, not yet on a large estate.
 

@@ -1,7 +1,7 @@
 import type { Block } from '../api'
 import { DataTable, Section } from './common'
 
-/** Sections an add-on wrote. Each level 2 heading starts a card. */
+/** Sections sent as blocks, such as those an add-on wrote. Each level 2 heading starts a card. */
 export function Added({ blocks }: { blocks: Block[] }) {
   const cards: { title: string; blocks: Block[] }[] = []
   for (const block of blocks) {
