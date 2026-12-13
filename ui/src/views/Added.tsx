@@ -23,6 +23,7 @@ export function Added({ blocks }: { blocks: Block[] }) {
             }))} />
         )
         : block.kind === 'bullets' ? <ul key={b}>{block.items?.map((item, i) => <li key={i}>{item}</li>)}</ul>
+        : block.level === 1 ? <p key={b}><strong>{block.text}</strong></p>
         : <p key={b} className="muted">{block.text}</p>)}
     </Section>
   ))

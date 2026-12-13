@@ -185,7 +185,7 @@ public sealed record BlockDto(
     public static BlockDto From(Report.Block block) => block switch
     {
         Report.Heading h => new("heading", h.Level, h.Text, null, null, null),
-        Report.Paragraph p => new("paragraph", 0, p.Text, null, null, null),
+        Report.Paragraph p => new("paragraph", p.Strong ? 1 : 0, p.Text, null, null, null),
         Report.Table t => new("table", 0, null, t.Headers, t.Rows, null),
         Report.Bullets b => new("bullets", 0, null, null, null, b.Items),
         // A diagram is drawn only in the reports.

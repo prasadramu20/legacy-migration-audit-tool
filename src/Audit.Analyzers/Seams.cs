@@ -120,10 +120,10 @@ public static partial class Seams
                 .Select(t => byId[names[t]].Name).Order(StringComparer.Ordinal).ToList();
 
             return new SeamGroup(i + 1, g.Members.Count, modules, main, (int)(inside / 2), (int)across,
-                Held(g.Members, others), tables, shared);
+                Held(g.Members, others), tables, shared, g.Members.Select(m => names[m]).ToList());
         }).ToList();
 
-        var hubList = hubs.Select(id => new SeamHub(byId[id].Name, types.Contains(id) ? usedBy[id] : tableUsers[id].Count))
+        var hubList = hubs.Select(id => new SeamHub(byId[id].Name, types.Contains(id) ? usedBy[id] : tableUsers[id].Count, id))
             .OrderByDescending(h => h.UsedBy).ThenBy(h => h.Name, StringComparer.Ordinal).ToList();
 
         var between = Betweenness(adjacency);
