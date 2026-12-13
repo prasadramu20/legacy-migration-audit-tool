@@ -56,6 +56,9 @@ public sealed record ReportModel(
     /// <summary>Sections an add-on wrote, or that say what needs one.</summary>
     public IReadOnlyList<Report.Block> Added { get; init; } = [];
 
+    /// <summary>Sections that belong with the dependencies and seams.</summary>
+    public IReadOnlyList<Report.Block> BesideDependencies { get; init; } = [];
+
     /// <summary>Null for a scan analyzed before seams were looked for.</summary>
     public SeamAnalysis? Seams { get; init; }
 }
@@ -169,7 +172,8 @@ public static partial class Report
             estate.Props["notes"].Split('\n', StringSplitOptions.RemoveEmptyEntries),
             dataStores, endpoints, packages, libraries, findings, notAssessed, await store.GetDiagnosticsAsync(scan.Id, ct))
         {
-            Added = Added(sections ?? [], nodes, edges),
+            Added = Added(sections ?? [], false, nodes, edges),
+            BesideDependencies = Added(sections ?? [], true, nodes, edges),
             Seams = estate.Props.TryGetValue("seams", out var seams) ? JsonSerializer.Deserialize<SeamAnalysis>(seams) : null,
         };
     }

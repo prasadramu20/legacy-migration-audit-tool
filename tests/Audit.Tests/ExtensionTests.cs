@@ -108,6 +108,32 @@ public class ExtensionTests
         Assert.NotEqual("seen after 0 source files", seen.Message);
     }
 
+    sealed class Beside : IReportSection
+    {
+        public string Id => "beside";
+        public bool BesideDependencies => true;
+        public IReadOnlyList<Report.Block> Write(IReadOnlyList<Node> nodes, IReadOnlyList<Edge> edges) =>
+            [new Report.Heading(2, "Beside the seams")];
+    }
+
+    [Fact]
+    public async Task A_section_can_be_placed_with_the_dependencies()
+    {
+        using var estate = new TempEstate().Project("Shop", "v4.8", Source);
+        using var work = new TempEstate();
+        var db = Path.Combine(work.Root, "audit.db");
+        Assert.Equal(0, await Commands.Build(work.Root).Parse(["run", estate.Root, "--db", db, "--out", Path.Combine(work.Root, "out")]).InvokeAsync());
+        await using var store = await SqliteGraphStore.OpenAsync(db);
+        var scan = (await store.GetScanAsync(null))!;
+
+        var model = await Report.BuildAsync(store, scan, sections: [new Section(), new Beside()]);
+
+        Assert.Equal("Beside the seams", Assert.IsType<Report.Heading>(Assert.Single(model.BesideDependencies)).Text);
+        var markdown = Report.Markdown(model);
+        Assert.True(markdown.IndexOf("Candidate seams", StringComparison.Ordinal) < markdown.IndexOf("Beside the seams", StringComparison.Ordinal));
+        Assert.True(markdown.IndexOf("Beside the seams", StringComparison.Ordinal) < markdown.IndexOf("Added here", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task A_section_is_written_into_the_report_and_without_one_table_usage_is_not_assessed()
     {
