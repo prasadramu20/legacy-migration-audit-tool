@@ -16,6 +16,8 @@ This open-source tool audits a legacy application estate. It reads C# source, co
 >
 > **Limitations:** blocker rules are heuristic, so review findings in context. Inline code in `.aspx`, `.ascx` and `.master` files is not parsed, and `.sln` files and MSBuild conditions are not evaluated. See [Current scope](#current-scope--roadmap).
 
+![The local web interface: overview of the sample estate audit](docs/images/ui-preview.png)
+
 ---
 
 ## What it finds
